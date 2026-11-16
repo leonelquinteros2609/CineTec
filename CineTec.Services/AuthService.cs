@@ -1,25 +1,23 @@
 using System;
 using System.Net;
 using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using CineTec.Core.DTOs;
 using CineTec.Core.Entities;
 using CineTec.Core.Exceptions;
 using CineTec.Core.Helpers;
 using CineTec.Core.Interfaces;
-using CineTec.Infrastructure.Data;
 
 namespace CineTec.Services
 {
     public class AuthService : IAuthService, IUsuarioService
     {
-        private readonly CineTecContext _context;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly IConfiguration _configuration;
 
-        public AuthService(CineTecContext context, IConfiguration configuration)
+        public AuthService(IUnitOfWork unitOfWork, IConfiguration configuration)
         {
-            _context = context;
+            _unitOfWork = unitOfWork;
             _configuration = configuration;
         }
 
@@ -28,8 +26,8 @@ namespace CineTec.Services
             var email = dto.GetEmail().Trim().ToLowerInvariant();
 
             // RN-06: El correo electrónico de cada usuario debe ser único en el sistema
-            var existe = await _context.Usuarios.AnyAsync(u => u.Email.ToLower() == email);
-            if (existe)
+            var existente = await _unitOfWork.UsuarioRepository.GetByEmailAsync(email);
+            if (existente != null)
             {
                 throw new BusinessException("El correo electrónico ya se encuentra registrado", HttpStatusCode.BadRequest);
             }
@@ -52,8 +50,8 @@ namespace CineTec.Services
                 FechaCreacion = DateTime.Now
             };
 
-            _context.Usuarios.Add(usuario);
-            await _context.SaveChangesAsync();
+            await _unitOfWork.UsuarioRepository.Add(usuario);
+            await _unitOfWork.SaveChangesAsync();
 
             var (token, expiration) = GenerateJwtToken(usuario);
 
@@ -74,7 +72,7 @@ namespace CineTec.Services
         public async Task<AuthResponseDto> LoginAsync(LoginDto dto)
         {
             var email = dto.GetEmail().Trim().ToLowerInvariant();
-            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Email.ToLower() == email);
+            var usuario = await _unitOfWork.UsuarioRepository.GetByEmailAsync(email);
 
             if (usuario == null)
             {
@@ -106,7 +104,7 @@ namespace CineTec.Services
 
         public async Task<Usuario?> GetUserByIdAsync(int id)
         {
-            return await _context.Usuarios.FindAsync(id);
+            return await _unitOfWork.UsuarioRepository.GetById(id);
         }
 
         private (string Token, DateTime Expiration) GenerateJwtToken(Usuario usuario)

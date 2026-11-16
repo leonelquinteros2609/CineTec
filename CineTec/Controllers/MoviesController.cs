@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using CineTec.Api.Response;
 using CineTec.Core.DTOs;
 using CineTec.Core.Interfaces;
+using CineTec.Core.QueryFilters;
 
 namespace CineTec.Api.Controllers
 {
@@ -20,12 +21,16 @@ namespace CineTec.Api.Controllers
 
         // CU-02: Consultar Cartelera (Público / Clientes)
         [HttpGet]
-        public async Task<IActionResult> GetMovies([FromQuery] bool? todas = false)
+        public async Task<IActionResult> GetMovies([FromQuery] PeliculaQueryFilters? filters)
         {
-            var peliculas = (todas == true)
-                ? await _peliculaService.GetAllMoviesAsync()
-                : await _peliculaService.GetAllActiveMoviesAsync();
+            var peliculas = await _peliculaService.GetAllMoviesAsync(filters);
+            return Ok(new ApiResponse<IEnumerable<PeliculaDto>>(peliculas));
+        }
 
+        [HttpGet("dapper")]
+        public async Task<IActionResult> GetMoviesDapper([FromQuery] int limit = 10)
+        {
+            var peliculas = await _peliculaService.GetAllPeliculasDapperAsync(limit);
             return Ok(new ApiResponse<IEnumerable<PeliculaDto>>(peliculas));
         }
 

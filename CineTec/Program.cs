@@ -5,6 +5,8 @@ using CineTec.Infrastructure.Data;
 using CineTec.Infrastructure.Mappings;
 using CineTec.Infrastructure.Repositories;
 using CineTec.Services;
+using CineTec.Services.Interfaces;
+using CineTec.Services.Services;
 using CineTec.Services.Validators;
 
 namespace CineTec.Api
@@ -21,8 +23,16 @@ namespace CineTec.Api
                 options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
             #endregion
 
-            #region Inyección de Dependencias - Repositorios
+            #region Inyección de Dependencias - Dapper y UnitOfWork (Patrón SocialMediaStudent)
+            builder.Services.AddSingleton<IDbConnectionFactory, DbConnectionFactory>();
+            builder.Services.AddScoped<IDapperContext, DapperContext>();
             builder.Services.AddScoped(typeof(IBaseRepository<>), typeof(BaseRepository<>));
+            builder.Services.AddTransient<IUnitOfWork, UnitOfWork>();
+            builder.Services.AddTransient<IReportesRepository, ReportesRepository>();
+            builder.Services.AddTransient<IReportesService, ReportesService>();
+            #endregion
+
+            #region Inyección de Dependencias - Repositorios EF Core
             builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
             builder.Services.AddScoped<IPeliculaRepository, PeliculaRepository>();
             builder.Services.AddScoped<IFuncionRepository, FuncionRepository>();
@@ -37,7 +47,7 @@ namespace CineTec.Api
             #endregion
 
             #region AutoMapper
-            builder.Services.AddAutoMapper(typeof(CineTecProfile).Assembly);
+            builder.Services.AddAutoMapper(typeof(CineTecProfile).Assembly, typeof(ReportesProfile).Assembly);
             #endregion
 
             #region Validadores FluentValidation (CU-01 a CU-04)

@@ -17,11 +17,13 @@ namespace CineTec.Services
     public class BookingService : IBookingService
     {
         private readonly CineTecContext _context;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
 
-        public BookingService(CineTecContext context, IMapper mapper)
+        public BookingService(CineTecContext context, IUnitOfWork unitOfWork, IMapper mapper)
         {
             _context = context;
+            _unitOfWork = unitOfWork;
             _mapper = mapper;
         }
 
@@ -73,87 +75,96 @@ namespace CineTec.Services
 
             var now = DateTime.Now;
 
-            // RN-01 y RN-02: Una butaca no puede estar reservada o vendida más de una vez para la misma función.
-            // Una reserva pendiente expira a los 10 minutos si no se paga; al expirar, sus butacas quedan libres.
-            var butacasOcupadas = await _context.Entradas
-                .Include(e => e.Compra)
-                .Include(e => e.Butaca)
-                .Where(e => e.FuncionId == dto.FuncionId &&
-                            dto.ButacaIds.Contains(e.ButacaId) &&
-                            e.Estado != "Cancelada" &&
-                            (e.Compra.Estado == "Pagada" ||
-                             (e.Compra.Estado == "Pendiente" && e.Compra.FechaExpiracion > now)))
-                .Select(e => e.Butaca.Codigo)
-                .ToListAsync();
+            // Iniciar transacción a través del Unit of Work
+            await _unitOfWork.BeginTransactionAsync();
 
-            if (butacasOcupadas.Any())
+            try
             {
-                throw new BusinessException(
-                    $"RN-01: Las siguientes butacas ya están reservadas o vendidas: {string.Join(", ", butacasOcupadas)}.",
-                    HttpStatusCode.Conflict);
-            }
+                // RN-01 y RN-02: Una butaca no puede estar reservada o vendida más de una vez para la misma función.
+                var butacasOcupadas = await _context.Entradas
+                    .Include(e => e.Compra)
+                    .Include(e => e.Butaca)
+                    .Where(e => e.FuncionId == dto.FuncionId &&
+                                dto.ButacaIds.Contains(e.ButacaId) &&
+                                e.Estado != "Cancelada" &&
+                                (e.Compra.Estado == "Pagada" ||
+                                 (e.Compra.Estado == "Pendiente" && e.Compra.FechaExpiracion > now)))
+                    .Select(e => e.Butaca.Codigo)
+                    .ToListAsync();
 
-            // RN-11: El total de la compra es la suma del precio de la función por cada entrada; el precio se congela al momento de la reserva
-            var precioUnitario = funcion.PrecioBase;
-            var total = precioUnitario * dto.ButacaIds.Count;
-            var fechaCompra = DateTime.Now;
-            var fechaExpiracion = fechaCompra.AddMinutes(10); // RN-02: 10 minutos de expiración
+                if (butacasOcupadas.Any())
+                {
+                    throw new BusinessException(
+                        $"RN-01: Las siguientes butacas ya están reservadas o vendidas: {string.Join(", ", butacasOcupadas)}.",
+                        HttpStatusCode.Conflict);
+                }
 
-            var compra = new Compra
-            {
-                UsuarioId = usuarioId,
-                FuncionId = funcion.Id,
-                FechaCompra = fechaCompra,
-                FechaExpiracion = fechaExpiracion,
-                Total = total,
-                Estado = "Pendiente"
-            };
+                // RN-11: El total de la compra es la suma del precio de la función por cada entrada; el precio se congela al momento de la reserva
+                var precioUnitario = funcion.PrecioBase;
+                var total = precioUnitario * dto.ButacaIds.Count;
+                var fechaCompra = DateTime.Now;
+                var fechaExpiracion = fechaCompra.AddMinutes(10); // RN-02: 10 minutos de expiración
 
-            _context.Compras.Add(compra);
-            await _context.SaveChangesAsync();
+                var compra = new Compra
+                {
+                    UsuarioId = usuarioId,
+                    FuncionId = funcion.Id,
+                    FechaCompra = fechaCompra,
+                    FechaExpiracion = fechaExpiracion,
+                    Total = total,
+                    Estado = "Pendiente"
+                };
 
-            foreach (var butaca in butacasSolicitadas)
-            {
-                var entrada = new Entrada
+                await _unitOfWork.CompraRepository.Add(compra);
+                await _unitOfWork.SaveChangesAsync();
+
+                foreach (var butaca in butacasSolicitadas)
+                {
+                    var entrada = new Entrada
+                    {
+                        CompraId = compra.Id,
+                        FuncionId = funcion.Id,
+                        ButacaId = butaca.Id,
+                        Precio = precioUnitario,
+                        CodigoUnico = null, // Se genera al momento de confirmar el pago (CU-04 / RN-09)
+                        Estado = "Reservada"
+                    };
+                    await _unitOfWork.EntradaRepository.Add(entrada);
+                }
+
+                await _unitOfWork.CommitAsync();
+
+                var entradasDetalle = butacasSolicitadas.Select(b => new EntradaDetalleDto
+                {
+                    ButacaId = b.Id,
+                    CodigoButaca = b.Codigo,
+                    Fila = b.Fila,
+                    Columna = b.Columna,
+                    Precio = precioUnitario,
+                    CodigoUnico = null,
+                    Estado = "Reservada"
+                }).ToList();
+
+                return new ReservaResponseDto
                 {
                     CompraId = compra.Id,
                     FuncionId = funcion.Id,
-                    ButacaId = butaca.Id,
-                    Precio = precioUnitario,
-                    CodigoUnico = null, // Se genera al momento de confirmar el pago (CU-04 / RN-09)
-                    Estado = "Reservada"
+                    PeliculaTitulo = funcion.Pelicula.Titulo,
+                    SalaNombre = funcion.Sala.Nombre,
+                    FechaHoraInicio = funcion.FechaHoraInicio,
+                    Total = compra.Total,
+                    Estado = compra.Estado,
+                    FechaCompra = compra.FechaCompra,
+                    FechaExpiracion = compra.FechaExpiracion,
+                    MinutosRestantes = Math.Max(0, (compra.FechaExpiracion - DateTime.Now).TotalMinutes),
+                    Entradas = entradasDetalle
                 };
-                _context.Entradas.Add(entrada);
             }
-
-            await _context.SaveChangesAsync();
-
-            // Cargar datos para respuesta
-            var entradasDetalle = butacasSolicitadas.Select(b => new EntradaDetalleDto
+            catch
             {
-                ButacaId = b.Id,
-                CodigoButaca = b.Codigo,
-                Fila = b.Fila,
-                Columna = b.Columna,
-                Precio = precioUnitario,
-                CodigoUnico = null,
-                Estado = "Reservada"
-            }).ToList();
-
-            return new ReservaResponseDto
-            {
-                CompraId = compra.Id,
-                FuncionId = funcion.Id,
-                PeliculaTitulo = funcion.Pelicula.Titulo,
-                SalaNombre = funcion.Sala.Nombre,
-                FechaHoraInicio = funcion.FechaHoraInicio,
-                Total = compra.Total,
-                Estado = compra.Estado,
-                FechaCompra = compra.FechaCompra,
-                FechaExpiracion = compra.FechaExpiracion,
-                MinutosRestantes = Math.Max(0, (compra.FechaExpiracion - DateTime.Now).TotalMinutes),
-                Entradas = entradasDetalle
-            };
+                await _unitOfWork.RollbackAsync();
+                throw;
+            }
         }
 
         // CU-04: Confirmar Compra de Entradas (Pagar)
@@ -201,42 +212,49 @@ namespace CineTec.Services
                 {
                     entrada.Estado = "Cancelada";
                 }
-                await _context.SaveChangesAsync();
+                await _unitOfWork.SaveChangesAsync();
 
                 throw new BusinessException("RN-02: La reserva ha expirado (límite de 10 minutos). Las butacas han sido liberadas.", HttpStatusCode.BadRequest);
             }
 
-            // Registrar el pago simulado
-            var metodoPago = string.IsNullOrWhiteSpace(dto.MetodoPago) ? "Tarjeta" : dto.MetodoPago;
-            var pago = new Pago
+            await _unitOfWork.BeginTransactionAsync();
+            try
             {
-                CompraId = compra.Id,
-                Monto = compra.Total,
-                MetodoPago = metodoPago,
-                FechaPago = now,
-                Estado = "Completado"
-            };
-            _context.Pagos.Add(pago);
+                // Registrar el pago simulado
+                var metodoPago = string.IsNullOrWhiteSpace(dto.MetodoPago) ? "Tarjeta" : dto.MetodoPago;
+                var pago = new Pago
+                {
+                    CompraId = compra.Id,
+                    Monto = compra.Total,
+                    MetodoPago = metodoPago,
+                    FechaPago = now,
+                    Estado = "Completado"
+                };
+                await _unitOfWork.PagoRepository.Add(pago);
 
-            // Actualizar estado de la compra a Pagada
-            compra.Estado = "Pagada";
+                // Actualizar estado de la compra a Pagada
+                compra.Estado = "Pagada";
 
-            // RN-09: Cada entrada tiene un código único generado
-            foreach (var entrada in compra.Entradas)
-            {
-                entrada.Estado = "Pagada";
-                entrada.CodigoUnico = GenerateUniqueTicketCode(entrada.Id, compra.Id);
+                // RN-09: Cada entrada tiene un código único generado
+                foreach (var entrada in compra.Entradas)
+                {
+                    entrada.Estado = "Pagada";
+                    entrada.CodigoUnico = GenerateUniqueTicketCode(entrada.Id, compra.Id);
+                }
+
+                await _unitOfWork.CommitAsync();
+
+                return BuildCompraDetalleDto(compra);
             }
-
-            await _context.SaveChangesAsync();
-
-            return BuildCompraDetalleDto(compra);
+            catch
+            {
+                await _unitOfWork.RollbackAsync();
+                throw;
+            }
         }
 
-        // CU-05: Consultar Mis Compras
         public async Task<IEnumerable<CompraDetalleDto>> GetUserBookingsAsync(int usuarioId)
         {
-            // RN-10: Un cliente solo puede consultar sus propias compras
             var compras = await _context.Compras
                 .Include(c => c.Usuario)
                 .Include(c => c.Funcion)
@@ -250,7 +268,6 @@ namespace CineTec.Services
                 .OrderByDescending(c => c.FechaCompra)
                 .ToListAsync();
 
-            // Si hay reservas pendientes que expiraron, marcarlas
             var now = DateTime.Now;
             bool cambio = false;
             foreach (var c in compras.Where(c => c.Estado == "Pendiente" && c.FechaExpiracion < now))
@@ -265,7 +282,7 @@ namespace CineTec.Services
 
             if (cambio)
             {
-                await _context.SaveChangesAsync();
+                await _unitOfWork.SaveChangesAsync();
             }
 
             return compras.Select(BuildCompraDetalleDto).ToList();
@@ -289,7 +306,6 @@ namespace CineTec.Services
                 throw new BusinessException("Compra no encontrada.", HttpStatusCode.NotFound);
             }
 
-            // RN-10: Un cliente solo puede consultar sus propias compras
             if (compra.UsuarioId != usuarioId)
             {
                 throw new BusinessException("RN-10: No tiene permiso para ver esta compra.", HttpStatusCode.Forbidden);
@@ -298,7 +314,6 @@ namespace CineTec.Services
             return BuildCompraDetalleDto(compra);
         }
 
-        // CU-06: Cancelar Compra
         public async Task<CompraDetalleDto> CancelBookingAsync(int usuarioId, int compraId)
         {
             var compra = await _context.Compras
@@ -317,7 +332,6 @@ namespace CineTec.Services
                 throw new BusinessException("Compra no encontrada.", HttpStatusCode.NotFound);
             }
 
-            // RN-10: Un cliente solo puede cancelar sus propias compras
             if (compra.UsuarioId != usuarioId)
             {
                 throw new BusinessException("RN-10: No tiene permiso para cancelar esta compra.", HttpStatusCode.Forbidden);
@@ -328,14 +342,12 @@ namespace CineTec.Services
                 throw new BusinessException("La compra ya se encuentra cancelada.", HttpStatusCode.BadRequest);
             }
 
-            // RN-09: Una compra con entradas usadas no puede cancelarse
             var tieneEntradasUsadas = compra.Entradas.Any(e => e.Estado == "Usada");
             if (tieneEntradasUsadas)
             {
                 throw new BusinessException("RN-09: Una compra con entradas que ya fueron utilizadas en puerta no puede cancelarse.", HttpStatusCode.BadRequest);
             }
 
-            // RN-05: Una compra solo puede cancelarse hasta 2 horas antes del inicio de la función
             var tiempoHastaFuncion = compra.Funcion.FechaHoraInicio - DateTime.Now;
             if (tiempoHastaFuncion < TimeSpan.FromHours(2))
             {
@@ -350,7 +362,7 @@ namespace CineTec.Services
                 entrada.Estado = "Cancelada";
             }
 
-            await _context.SaveChangesAsync();
+            await _unitOfWork.SaveChangesAsync();
 
             return BuildCompraDetalleDto(compra);
         }

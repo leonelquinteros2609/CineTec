@@ -3,7 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using CineTec.Core.DTOs;
 using CineTec.Core.Entities;
 using CineTec.Core.Exceptions;
+using CineTec.Core.Helpers;
 using CineTec.Core.Interfaces;
+using CineTec.Core.QueryFilters;
 using CineTec.Infrastructure.Data;
 using System;
 using System.Collections.Generic;
@@ -16,15 +18,27 @@ namespace CineTec.Services
     public class FuncionService : IFuncionService
     {
         private readonly CineTecContext _context;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
 
-        public FuncionService(CineTecContext context, IMapper mapper)
+        public FuncionService(CineTecContext context, IUnitOfWork unitOfWork, IMapper mapper)
         {
             _context = context;
+            _unitOfWork = unitOfWork;
             _mapper = mapper;
         }
 
         public async Task<IEnumerable<FuncionDto>> GetActiveShowtimesAsync(string? fecha, int? peliculaId = null)
+        {
+            var filters = new FuncionQueryFilters
+            {
+                Fecha = fecha,
+                PeliculaId = peliculaId
+            };
+            return await GetActiveShowtimesAsync(filters);
+        }
+
+        public async Task<IEnumerable<FuncionDto>> GetActiveShowtimesAsync(FuncionQueryFilters? filters)
         {
             var now = DateTime.Now;
 
@@ -34,14 +48,26 @@ namespace CineTec.Services
                 .Include(f => f.Sala)
                 .Where(f => f.Estado == "Activa" && f.FechaHoraInicio > now);
 
-            if (peliculaId.HasValue && peliculaId.Value > 0)
+            if (filters != null)
             {
-                query = query.Where(f => f.PeliculaId == peliculaId.Value);
-            }
+                if (filters.PeliculaId.HasValue && filters.PeliculaId.Value > 0)
+                {
+                    query = query.Where(f => f.PeliculaId == filters.PeliculaId.Value);
+                }
 
-            if (!string.IsNullOrWhiteSpace(fecha) && DateTime.TryParse(fecha, out var parsedDate))
-            {
-                query = query.Where(f => f.FechaHoraInicio.Date == parsedDate.Date);
+                if (filters.SalaId.HasValue && filters.SalaId.Value > 0)
+                {
+                    query = query.Where(f => f.SalaId == filters.SalaId.Value);
+                }
+
+                if (!string.IsNullOrWhiteSpace(filters.Fecha))
+                {
+                    var fechaNormalizada = Procesos.ParseFechaFlexible(filters.Fecha);
+                    if (fechaNormalizada != null && DateTime.TryParse(fechaNormalizada, out var parsedDate))
+                    {
+                        query = query.Where(f => f.FechaHoraInicio.Date == parsedDate.Date);
+                    }
+                }
             }
 
             var funciones = await query.OrderBy(f => f.FechaHoraInicio).ToListAsync();
@@ -68,7 +94,7 @@ namespace CineTec.Services
 
             if (funcion == null)
             {
-                throw new BusinessException("Función no encontrada", HttpStatusCode.NotFound);
+                throw new BusinessException("Función no encontrada.", HttpStatusCode.NotFound);
             }
 
             return _mapper.Map<FuncionDto>(funcion);
@@ -142,33 +168,28 @@ namespace CineTec.Services
 
         public async Task<FuncionDto> CreateShowtimeAsync(CrearFuncionDto dto)
         {
-            var pelicula = await _context.Peliculas.FindAsync(dto.PeliculaId);
+            var pelicula = await _unitOfWork.PeliculaRepository.GetById(dto.PeliculaId);
             if (pelicula == null || pelicula.Estado != "Activa")
             {
                 throw new BusinessException("La película especificada no existe o no está activa.", HttpStatusCode.BadRequest);
             }
 
-            var sala = await _context.Salas.FindAsync(dto.SalaId);
+            var sala = await _unitOfWork.SalaRepository.GetById(dto.SalaId);
             if (sala == null)
             {
                 throw new BusinessException("La sala especificada no existe.", HttpStatusCode.BadRequest);
             }
 
+            // RN-04: La fecha de inicio debe ser futura
             if (dto.FechaHoraInicio <= DateTime.Now)
             {
-                throw new BusinessException("La fecha y hora de inicio de la función debe ser futura.", HttpStatusCode.BadRequest);
-            }
-
-            if (dto.PrecioBase <= 0)
-            {
-                throw new BusinessException("El precio base de la función debe ser mayor que cero.", HttpStatusCode.BadRequest);
+                throw new BusinessException("RN-04: La fecha y hora de inicio de la función debe ser futura.", HttpStatusCode.BadRequest);
             }
 
             var fechaHoraFin = dto.FechaHoraInicio.AddMinutes(pelicula.DuracionMin);
 
             // RN-07: Dos funciones de una misma sala no pueden solaparse; entre una y otra debe haber al menos 15 minutos de limpieza.
             var tiempoLimpieza = TimeSpan.FromMinutes(15);
-            var nuevoInicioConBuffer = dto.FechaHoraInicio;
             var nuevoFinConBuffer = fechaHoraFin.Add(tiempoLimpieza);
 
             var conflicto = await _context.Funciones
@@ -194,10 +215,9 @@ namespace CineTec.Services
                 Estado = "Activa"
             };
 
-            _context.Funciones.Add(funcion);
-            await _context.SaveChangesAsync();
+            await _unitOfWork.FuncionRepository.Add(funcion);
+            await _unitOfWork.SaveChangesAsync();
 
-            // Cargar relaciones para el DTO
             await _context.Entry(funcion).Reference(f => f.Pelicula).LoadAsync();
             await _context.Entry(funcion).Reference(f => f.Sala).LoadAsync();
 
@@ -206,27 +226,25 @@ namespace CineTec.Services
 
         public async Task<FuncionDto> UpdateShowtimeAsync(int id, ActualizarFuncionDto dto)
         {
-            var funcion = await _context.Funciones.FindAsync(id);
+            var funcion = await _unitOfWork.FuncionRepository.GetById(id);
             if (funcion == null)
             {
                 throw new BusinessException("Función no encontrada.", HttpStatusCode.NotFound);
             }
 
-            var pelicula = await _context.Peliculas.FindAsync(dto.PeliculaId);
+            var pelicula = await _unitOfWork.PeliculaRepository.GetById(dto.PeliculaId);
             if (pelicula == null)
             {
                 throw new BusinessException("La película especificada no existe.", HttpStatusCode.BadRequest);
             }
 
-            var sala = await _context.Salas.FindAsync(dto.SalaId);
+            var sala = await _unitOfWork.SalaRepository.GetById(dto.SalaId);
             if (sala == null)
             {
                 throw new BusinessException("La sala especificada no existe.", HttpStatusCode.BadRequest);
             }
 
             var fechaHoraFin = dto.FechaHoraInicio.AddMinutes(pelicula.DuracionMin);
-
-            // RN-07: Solapamiento con 15 minutos de limpieza
             var tiempoLimpieza = TimeSpan.FromMinutes(15);
             var nuevoFinConBuffer = fechaHoraFin.Add(tiempoLimpieza);
 
@@ -254,7 +272,8 @@ namespace CineTec.Services
                 funcion.Estado = dto.Estado;
             }
 
-            await _context.SaveChangesAsync();
+            await _unitOfWork.FuncionRepository.Update(funcion);
+            await _unitOfWork.SaveChangesAsync();
 
             await _context.Entry(funcion).Reference(f => f.Pelicula).LoadAsync();
             await _context.Entry(funcion).Reference(f => f.Sala).LoadAsync();
@@ -274,25 +293,18 @@ namespace CineTec.Services
                 throw new BusinessException("Función no encontrada.", HttpStatusCode.NotFound);
             }
 
-            // RN-08: No se puede eliminar una función que tenga entradas vendidas; solo se desactiva o cancela.
-            var tieneEntradasVendidas = funcion.Entradas.Any(e => e.Compra.Estado == "Pagada" && e.Estado != "Cancelada");
+            var tieneEntradasVendidas = funcion.Entradas.Any(e =>
+                e.Compra.Estado == "Pagada" && e.Estado != "Cancelada");
+
             if (tieneEntradasVendidas)
             {
                 throw new BusinessException(
-                    "RN-08: No se puede eliminar una función que tenga entradas vendidas; solo se puede cancelar.",
+                    "RN-08: No se puede eliminar una función que tenga entradas vendidas; solo se puede cancelar cambiando su estado a 'Cancelada'.",
                     HttpStatusCode.BadRequest);
             }
 
-            if (funcion.Entradas.Any())
-            {
-                funcion.Estado = "Cancelada";
-                await _context.SaveChangesAsync();
-            }
-            else
-            {
-                _context.Funciones.Remove(funcion);
-                await _context.SaveChangesAsync();
-            }
+            funcion.Estado = "Cancelada";
+            await _unitOfWork.SaveChangesAsync();
         }
     }
 }

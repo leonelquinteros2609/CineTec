@@ -15,6 +15,12 @@ namespace CineTec.Infrastructure.Repositories
         {
         }
 
+        public async Task<Usuario?> GetByEmailAsync(string email)
+        {
+            var cleanEmail = email.Trim().ToLowerInvariant();
+            return await _entities.FirstOrDefaultAsync(u => u.Email.ToLower() == cleanEmail);
+        }
+
         public async Task<(bool Success, string Message, object? Data)> RegisterAsync(UsuarioDto dto)
         {
             var email = dto.GetEmail();

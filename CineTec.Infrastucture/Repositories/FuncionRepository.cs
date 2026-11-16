@@ -12,8 +12,11 @@ namespace CineTec.Infrastructure.Repositories
 {
     public class FuncionRepository : BaseRepository<Funcion>, IFuncionRepository
     {
-        public FuncionRepository(CineTecContext context) : base(context)
+        private readonly IDapperContext _dapper;
+
+        public FuncionRepository(CineTecContext context, IDapperContext dapper) : base(context)
         {
+            _dapper = dapper;
         }
 
         public async Task<IEnumerable<FuncionDto>> GetActiveShowtimesAsync(string? fecha)
@@ -63,7 +66,6 @@ namespace CineTec.Infrastructure.Repositories
 
             var now = DateTime.Now;
 
-            // Obtener las entradas de esta función que están vendidas (compra Pagada) o reservadas activas (compra Pendiente no expirada)
             var entradasActivas = await _context.Entradas
                 .Include(e => e.Compra)
                 .Where(e => e.FuncionId == id &&
@@ -112,6 +114,12 @@ namespace CineTec.Infrastructure.Repositories
             };
 
             return resultado;
+        }
+
+        public async Task<IEnumerable<Funcion>> GetAllFuncionesDapperAsync(int limit = 10)
+        {
+            var sql = "SELECT id, pelicula_id, sala_id, fecha_hora_inicio, fecha_hora_fin, precio_base, estado FROM funciones ORDER BY fecha_hora_inicio ASC LIMIT @Limit;";
+            return await _dapper.QueryAsync<Funcion>(sql, new { Limit = limit });
         }
     }
 }

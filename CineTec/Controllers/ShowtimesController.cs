@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using CineTec.Api.Response;
 using CineTec.Core.DTOs;
 using CineTec.Core.Interfaces;
+using CineTec.Core.QueryFilters;
 
 namespace CineTec.Api.Controllers
 {
@@ -20,9 +21,9 @@ namespace CineTec.Api.Controllers
 
         // CU-02: Consultar Cartelera y Funciones (RN-04)
         [HttpGet]
-        public async Task<IActionResult> GetShowtimes([FromQuery] string? fecha, [FromQuery] int? peliculaId)
+        public async Task<IActionResult> GetShowtimes([FromQuery] FuncionQueryFilters? filters)
         {
-            var funciones = await _funcionService.GetActiveShowtimesAsync(fecha, peliculaId);
+            var funciones = await _funcionService.GetActiveShowtimesAsync(filters);
             return Ok(new ApiResponse<IEnumerable<FuncionDto>>(funciones));
         }
 
