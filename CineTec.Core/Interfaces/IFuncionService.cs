@@ -1,10 +1,12 @@
-﻿using System;
+﻿using CineTec.Core.DTOs;
 using System.Collections.Generic;
-using System.Text;
+using System.Threading.Tasks;
 
 namespace CineTec.Core.Interfaces
 {
-    internal class IFuncionService
+    public interface IFuncionService
     {
+        Task<IEnumerable<FuncionDto>> GetActiveShowtimesAsync(string? fecha);
+        Task<object?> GetSeatsByShowtimeIdAsync(int id);
     }
 }

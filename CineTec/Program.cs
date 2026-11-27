@@ -1,6 +1,10 @@
 using CineTec.Core.Interfaces;
 using CineTec.Infrastructure.Data;
 using CineTec.Infrastructure.Repositories;
+using CineTec.Services;
+using CineTec.Services.Mappings;
+using CineTec.Services.Validators;
+using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 
 namespace CineTec.Api
@@ -18,9 +22,20 @@ namespace CineTec.Api
             #endregion
 
             #region Inyección de Dependencias
+            // Repositorios (Capa Infrastructure)
             builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
             builder.Services.AddScoped<IPeliculaRepository, PeliculaRepository>();
             builder.Services.AddScoped<IFuncionRepository, FuncionRepository>();
+
+            // Servicios (Capa Services)
+            builder.Services.AddScoped<IUsuarioService, UsuarioService>();
+            builder.Services.AddScoped<IPeliculaService, PeliculaService>();
+            builder.Services.AddScoped<IFuncionService, FuncionService>();
+            #endregion
+
+            #region AutoMapper y FluentValidation
+            builder.Services.AddAutoMapper(typeof(MappingProfile).Assembly);
+            builder.Services.AddValidatorsFromAssemblyContaining<UsuarioDtoValidator>();
             #endregion
 
             // Add services to the container.

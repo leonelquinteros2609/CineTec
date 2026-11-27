@@ -1,10 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using CineTec.Core.DTOs;
+using System.Threading.Tasks;
 
 namespace CineTec.Core.Interfaces
 {
-    internal class IUsuarioService
+    public interface IUsuarioService
     {
+        Task<(bool Success, string Message, object? Data)> RegisterAsync(UsuarioDto dto);
+        Task<(bool Success, string Message, object? Data)> LoginAsync(LoginDto dto);
     }
 }

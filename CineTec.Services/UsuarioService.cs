@@ -1,10 +1,26 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using CineTec.Core.DTOs;
+using CineTec.Core.Interfaces;
+using System.Threading.Tasks;
 
 namespace CineTec.Services
 {
-    internal class UsuarioService
+    public class UsuarioService : IUsuarioService
     {
+        private readonly IUsuarioRepository _usuarioRepository;
+
+        public UsuarioService(IUsuarioRepository usuarioRepository)
+        {
+            _usuarioRepository = usuarioRepository;
+        }
+
+        public Task<(bool Success, string Message, object? Data)> RegisterAsync(UsuarioDto dto)
+        {
+            return _usuarioRepository.RegisterAsync(dto);
+        }
+
+        public Task<(bool Success, string Message, object? Data)> LoginAsync(LoginDto dto)
+        {
+            return _usuarioRepository.LoginAsync(dto);
+        }
     }
 }

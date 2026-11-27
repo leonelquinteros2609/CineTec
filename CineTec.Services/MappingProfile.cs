@@ -1,10 +1,15 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using AutoMapper;
+using CineTec.Core.DTOs;
+using CineTec.Core.Entities;
 
-namespace CineTec.Services
+namespace CineTec.Services.Mappings
 {
-    internal class MappingProfile
+    public class MappingProfile : Profile
     {
+        public MappingProfile()
+        {
+            CreateMap<Usuario, UsuarioDto>().ReverseMap();
+            CreateMap<Pelicula, FuncionDto>().ReverseMap();
+        }
     }
 }

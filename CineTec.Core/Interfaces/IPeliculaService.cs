@@ -1,10 +1,11 @@
-﻿using System;
+﻿using CineTec.Core.Entities;
 using System.Collections.Generic;
-using System.Text;
+using System.Threading.Tasks;
 
 namespace CineTec.Core.Interfaces
 {
-    internal class IPeliculaService
+    public interface IPeliculaService
     {
+        Task<IEnumerable<Pelicula>> GetAllActiveMoviesAsync();
     }
 }
