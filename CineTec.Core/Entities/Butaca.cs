@@ -3,9 +3,8 @@ using System.Collections.Generic;
 
 namespace CineTec.Core.Entities;
 
-public partial class Butaca
+public partial class Butaca : BaseEntity
 {
-    public int Id { get; set; }
 
     public int SalaId { get; set; }
 

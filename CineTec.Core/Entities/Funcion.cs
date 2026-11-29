@@ -3,9 +3,8 @@ using System.Collections.Generic;
 
 namespace CineTec.Core.Entities;
 
-public partial class Funcion
+public partial class Funcion : BaseEntity
 {
-    public int Id { get; set; }
 
     public int PeliculaId { get; set; }
 

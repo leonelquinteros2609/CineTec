@@ -10,18 +10,16 @@ using System.Threading.Tasks;
 
 namespace CineTec.Infrastructure.Repositories
 {
-    public class FuncionRepository : IFuncionRepository
+    public class FuncionRepository : BaseRepository<Funcion>, IFuncionRepository
     {
-        private readonly CineTecContext _cineTecContext;
-
         public FuncionRepository(CineTecContext cineTecContext)
+    : base(cineTecContext)
         {
-            _cineTecContext = cineTecContext;
         }
 
         public async Task<IEnumerable<FuncionDto>> GetActiveShowtimesAsync(string? fecha)
         {
-            var query = _cineTecContext.Funciones
+            var query = _context.Funciones
                 .Include(f => f.Pelicula)
                 .Include(f => f.Sala)
                 .Where(f => f.Estado == "Activa" && f.FechaHoraInicio >= DateTime.Now);
@@ -47,7 +45,7 @@ namespace CineTec.Infrastructure.Repositories
 
         public async Task<object?> GetSeatsByShowtimeIdAsync(int id)
         {
-            var funcion = await _cineTecContext.Funciones
+            var funcion = await _context.Funciones
                 .Include(f => f.Sala)
                 .ThenInclude(s => s.Butacas)
                 .FirstOrDefaultAsync(f => f.Id == id && f.Estado == "Activa");

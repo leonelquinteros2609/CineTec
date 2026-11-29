@@ -1,4 +1,5 @@
-﻿using CineTec.Core.Entities;
+﻿
+using CineTec.Core.Entities;
 using CineTec.Core.Interfaces;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -7,16 +8,16 @@ namespace CineTec.Services
 {
     public class PeliculaService : IPeliculaService
     {
-        private readonly IPeliculaRepository _peliculaRepository;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public PeliculaService(IPeliculaRepository peliculaRepository)
+        public PeliculaService(IUnitOfWork unitOfWork)
         {
-            _peliculaRepository = peliculaRepository;
+            _unitOfWork = unitOfWork;
         }
 
         public Task<IEnumerable<Pelicula>> GetAllActiveMoviesAsync()
         {
-            return _peliculaRepository.GetAllActiveMoviesAsync();
+            return _unitOfWork.PeliculaRepository.GetAllActiveMoviesAsync();
         }
     }
 }

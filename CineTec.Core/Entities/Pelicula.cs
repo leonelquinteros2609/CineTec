@@ -4,9 +4,8 @@ using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace CineTec.Core.Entities;
 
-public partial class Pelicula
+public partial class Pelicula : BaseEntity
 {
-    public int Id { get; set; }
 
     public string Titulo { get; set; } = null!;
 

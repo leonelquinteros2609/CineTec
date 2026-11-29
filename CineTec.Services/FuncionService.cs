@@ -1,4 +1,5 @@
-﻿using CineTec.Core.DTOs;
+﻿
+using CineTec.Core.DTOs;
 using CineTec.Core.Interfaces;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -7,21 +8,21 @@ namespace CineTec.Services
 {
     public class FuncionService : IFuncionService
     {
-        private readonly IFuncionRepository _funcionRepository;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public FuncionService(IFuncionRepository funcionRepository)
+        public FuncionService(IUnitOfWork unitOfWork)
         {
-            _funcionRepository = funcionRepository;
+            _unitOfWork = unitOfWork;
         }
 
         public Task<IEnumerable<FuncionDto>> GetActiveShowtimesAsync(string? fecha)
         {
-            return _funcionRepository.GetActiveShowtimesAsync(fecha);
+            return _unitOfWork.FuncionRepository.GetActiveShowtimesAsync(fecha);
         }
 
         public Task<object?> GetSeatsByShowtimeIdAsync(int id)
         {
-            return _funcionRepository.GetSeatsByShowtimeIdAsync(id);
+            return _unitOfWork.FuncionRepository.GetSeatsByShowtimeIdAsync(id);
         }
     }
 }
