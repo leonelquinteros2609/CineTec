@@ -3,6 +3,7 @@ using CineTec.Core.DTOs;
 using CineTec.Core.Entities;
 using CineTec.Core.Interfaces;
 using CineTec.Infrastructure.Data;
+using Dapper;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,7 +14,7 @@ namespace CineTec.Infrastructure.Repositories
     public class FuncionRepository : BaseRepository<Funcion>, IFuncionRepository
     {
         public FuncionRepository(CineTecContext cineTecContext)
-    : base(cineTecContext)
+            : base(cineTecContext)
         {
         }
 
@@ -22,22 +23,29 @@ namespace CineTec.Infrastructure.Repositories
             var query = _context.Funciones
                 .Include(f => f.Pelicula)
                 .Include(f => f.Sala)
-                .Where(f => f.Estado == "Activa" && f.FechaHoraInicio >= DateTime.Now);
+                .Where(f => f.Estado == "Activa");
 
             if (!string.IsNullOrEmpty(fecha) && DateTime.TryParse(fecha, out var fechaFiltro))
             {
                 query = query.Where(f => f.FechaHoraInicio.Date == fechaFiltro.Date);
             }
+            else
+            {
+                query = query.Where(f => f.FechaHoraInicio >= DateTime.Now);
+            }
 
             var funciones = await query.Select(f => new FuncionDto
             {
                 FuncionId = f.Id,
+                PeliculaId = f.PeliculaId,
                 PeliculaTitulo = f.Pelicula.Titulo,
                 Clasificacion = f.Pelicula.Clasificacion,
+                SalaId = f.SalaId,
                 SalaNombre = f.Sala.Nombre,
                 FechaHoraInicio = f.FechaHoraInicio,
                 FechaHoraFin = f.FechaHoraFin,
-                PrecioBase = f.PrecioBase
+                PrecioBase = f.PrecioBase,
+                Estado = f.Estado
             }).ToListAsync();
 
             return funciones;
@@ -46,6 +54,7 @@ namespace CineTec.Infrastructure.Repositories
         public async Task<object?> GetSeatsByShowtimeIdAsync(int id)
         {
             var funcion = await _context.Funciones
+                .Include(f => f.Pelicula)
                 .Include(f => f.Sala)
                 .ThenInclude(s => s.Butacas)
                 .FirstOrDefaultAsync(f => f.Id == id && f.Estado == "Activa");
@@ -55,18 +64,42 @@ namespace CineTec.Infrastructure.Repositories
                 return null;
             }
 
-            var butacas = funcion.Sala.Butacas.Select(b => new ButacaEstadoDto
+            var ocupadasIds = new HashSet<int>();
+            try
             {
-                Id = b.Id,
-                Codigo = b.Codigo,
-                Fila = b.Fila,
-                Columna = b.Columna,
-                Estado = "libre"
-            }).ToList();
+                const string sqlOcupadas = @"
+                    SELECT DISTINCT e.butaca_id
+                    FROM entradas e
+                    INNER JOIN compras c ON c.id = e.compra_id
+                    WHERE e.funcion_id = @FuncionId
+                      AND e.estado IN ('Reservada', 'Pagada', 'Usada')
+                      AND (c.estado = 'Pagada' OR (c.estado = 'Pendiente' AND (c.fecha_expiracion IS NULL OR c.fecha_expiracion > NOW())));";
+
+                var conn = _context.Database.GetDbConnection();
+                var ocupadas = await conn.QueryAsync<int>(sqlOcupadas, new { FuncionId = id });
+                ocupadasIds = new HashSet<int>(ocupadas);
+            }
+            catch
+            {
+                // En caso de que no existan reservas aún, todas se reportan como libre
+            }
+
+            var butacas = funcion.Sala.Butacas
+                .OrderBy(b => b.Fila)
+                .ThenBy(b => b.Columna)
+                .Select(b => new ButacaEstadoDto
+                {
+                    Id = b.Id,
+                    Codigo = b.Codigo,
+                    Fila = b.Fila,
+                    Columna = b.Columna,
+                    Estado = ocupadasIds.Contains(b.Id) ? "ocupada" : "libre"
+                }).ToList();
 
             var resultado = new
             {
                 FuncionId = funcion.Id,
+                PeliculaTitulo = funcion.Pelicula.Titulo,
                 Sala = funcion.Sala.Nombre,
                 Filas = funcion.Sala.Filas,
                 Columnas = funcion.Sala.Columnas,

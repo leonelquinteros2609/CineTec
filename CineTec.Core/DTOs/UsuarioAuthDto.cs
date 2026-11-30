@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace CineTec.Core.DTOs
 {
@@ -12,7 +10,8 @@ namespace CineTec.Core.DTOs
 
         public string Correo { get; set; } = null!;
 
+        public string Email => Correo;
+
         public string Rol { get; set; } = null!;
     }
 }
-

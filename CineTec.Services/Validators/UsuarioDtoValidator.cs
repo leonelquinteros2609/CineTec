@@ -22,9 +22,7 @@ namespace CineTec.Services.Validators
 
             RuleFor(x => x.Password)
                 .NotEmpty()
-                .WithMessage("La contraseña es obligatoria.")
-                .MinimumLength(8)
-                .WithMessage("La contraseña debe tener al menos 8 caracteres.");
+                .WithMessage("La contraseña es obligatoria.");
         }
     }
 }

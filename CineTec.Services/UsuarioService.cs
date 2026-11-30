@@ -43,14 +43,20 @@ namespace CineTec.Services
                 .GetByCorreoAsync(correo);
 
             if (existe != null)
-                return (false, "El correo ya está registrado.", null);
+                return (false, "El correo electrónico ya se encuentra registrado", null);
+
+            var rol = string.IsNullOrWhiteSpace(dto.Rol) ? "Cliente" : dto.Rol.Trim();
+            if (rol != "Cliente" && rol != "Administrador" && rol != "Taquillero")
+            {
+                rol = "Cliente";
+            }
 
             var usuario = new Usuario
             {
                 Nombre = dto.Nombre.Trim(),
                 Correo = correo,
                 PasswordHash = _passwordService.Hash(dto.Password),
-                Rol = "Cliente",
+                Rol = rol,
                 FechaCreacion = DateTime.Now
             };
 

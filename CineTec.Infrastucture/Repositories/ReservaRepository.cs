@@ -97,8 +97,8 @@ namespace CineTec.Infrastructure.Repositories
                       OR (
                           c.estado = 'Pendiente'
                           AND (
-                              c.expiracion_reserva IS NULL
-                              OR c.expiracion_reserva > NOW()
+                              c.fecha_expiracion IS NULL
+                              OR c.fecha_expiracion > NOW()
                           )
                       )
                   )
@@ -128,14 +128,15 @@ namespace CineTec.Infrastructure.Repositories
             // Crear compra pendiente con expiración de 15 minutos.
             const string sqlCompra = @"
                 INSERT INTO compras
-                    (usuario_id, total, expiracion_reserva, estado)
+                    (usuario_id, funcion_id, total, fecha_expiracion, estado)
                 VALUES
-                    (@UsuarioId, @Total,
+                    (@UsuarioId, @FuncionId, @Total,
                      DATE_ADD(NOW(), INTERVAL 15 MINUTE), 'Pendiente');";
 
             await _dapper.ExecuteAsync(sqlCompra, new
             {
                 UsuarioId = usuarioId,
+                FuncionId = dto.FuncionId,
                 Total = total
             });
 
@@ -145,10 +146,10 @@ namespace CineTec.Infrastructure.Repositories
             // Registrar cada entrada de la compra.
             const string sqlEntrada = @"
                 INSERT INTO entradas
-                    (compra_id, funcion_id, butaca_id, codigo_unico, estado)
+                    (compra_id, funcion_id, butaca_id, precio, codigo_unico, estado)
                 VALUES
                     (@CompraId, @FuncionId, @ButacaId,
-                     @CodigoUnico, 'Reservada');";
+                     @Precio, @CodigoUnico, 'Reservada');";
 
             foreach (var butaca in butacas)
             {
@@ -157,6 +158,7 @@ namespace CineTec.Infrastructure.Repositories
                     CompraId = compraId,
                     FuncionId = dto.FuncionId,
                     ButacaId = butaca.Id,
+                    Precio = funcion.PrecioBase,
                     CodigoUnico = Guid.NewGuid().ToString("N")
                 });
             }
