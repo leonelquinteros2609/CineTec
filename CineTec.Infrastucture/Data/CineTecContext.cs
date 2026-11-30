@@ -23,7 +23,7 @@ public partial class CineTecContext : DbContext
             entity.ToTable("usuarios");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Nombre).HasMaxLength(100).IsRequired();
-            entity.Property(e => e.Correo).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.Correo).HasColumnName("email").HasMaxLength(150).IsRequired();
             entity.Property(e => e.PasswordHash).HasColumnName("password_hash").HasMaxLength(255).IsRequired();
             entity.Property(e => e.Rol).HasMaxLength(20).HasDefaultValue("Cliente");
             entity.Property(e => e.FechaCreacion).HasColumnName("fecha_creacion");
@@ -34,7 +34,7 @@ public partial class CineTecContext : DbContext
             entity.ToTable("peliculas");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Titulo).HasMaxLength(150).IsRequired();
-            entity.Property(e => e.DuracionMinutos).HasColumnName("duracion_minutos");
+            entity.Property(e => e.DuracionMinutos).HasColumnName("duracion_min");
             entity.Property(e => e.Clasificacion).HasMaxLength(10);
             entity.Property(e => e.Genero).HasMaxLength(50);
             entity.Property(e => e.Estado).HasMaxLength(20).HasDefaultValue("Activa");
