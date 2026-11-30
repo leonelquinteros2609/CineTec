@@ -96,7 +96,7 @@ namespace CineTec.Infrastructure.Repositories
                     Estado = ocupadasIds.Contains(b.Id) ? "ocupada" : "libre"
                 }).ToList();
 
-            var resultado = new
+            var resultado = new MapaButacasDto
             {
                 FuncionId = funcion.Id,
                 PeliculaTitulo = funcion.Pelicula.Titulo,

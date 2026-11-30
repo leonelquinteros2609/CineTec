@@ -1,5 +1,4 @@
-﻿
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -10,8 +9,12 @@ using CineTec.Api.Responses;
 
 namespace CineTec.Api.Controllers
 {
+    /// <summary>
+    /// Endpoints de autenticación y registro de usuarios (CU-01 y CU-02).
+    /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    [Produces("application/json")]
     public class AuthController : ControllerBase
     {
         private readonly IUsuarioService _usuarioService;
@@ -25,7 +28,19 @@ namespace CineTec.Api.Controllers
             _configuration = configuration;
         }
 
+        /// <summary>
+        /// CU-01: Registra un nuevo usuario en el sistema (rol «Cliente» por defecto).
+        /// </summary>
+        /// <remarks>
+        /// Verifica que el correo electrónico no esté previamente registrado (RN-01).
+        /// Si no se especifica rol (o es nulo/vacío), asigna automáticamente «Cliente» (RN-02).
+        /// </remarks>
+        /// <param name="registerDto">Datos del usuario a registrar.</param>
+        /// <response code="200">Usuario registrado correctamente.</response>
+        /// <response code="400">Datos inválidos o el correo electrónico ya se encuentra registrado.</response>
         [HttpPost("register")]
+        [ProducesResponseType(typeof(ApiResponse<UsuarioAuthDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> Register(
             [FromBody] UsuarioDto registerDto)
         {
@@ -37,7 +52,18 @@ namespace CineTec.Api.Controllers
             return Ok(new ApiResponse<UsuarioAuthDto>(result.Data!));
         }
 
+        /// <summary>
+        /// CU-02: Inicia sesión con correo y contraseña y emite un token JWT.
+        /// </summary>
+        /// <remarks>
+        /// Valida las credenciales contra la base de datos (RN-03) utilizando PBKDF2 y genera un token Bearer válido por 2 horas.
+        /// </remarks>
+        /// <param name="loginDto">Credenciales de acceso.</param>
+        /// <response code="200">Inicio de sesión exitoso; devuelve token JWT y datos del usuario.</response>
+        /// <response code="401">Credenciales inválidas.</response>
         [HttpPost("login")]
+        [ProducesResponseType(typeof(ApiResponse<AuthResponseDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> Login(
             [FromBody] LoginDto loginDto)
         {

@@ -12,6 +12,8 @@ using CineTec.Core.CustomEntities;
 using CineTec.Core.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
+using System.Reflection;
 using System.Security.Claims;
 using System.Text;
 
@@ -115,15 +117,49 @@ namespace CineTec.Api
             #region AutoMapper y FluentValidation
             builder.Services.AddAutoMapper(typeof(MappingProfile).Assembly);
             builder.Services.AddValidatorsFromAssemblyContaining<UsuarioDtoValidator>();
-
-            builder.Services.AddSingleton<IPasswordService, PasswordService>();
             #endregion
 
             // Add services to the container.
             builder.Services.AddControllers();
 
-            // OpenAPI
+            // OpenAPI y Swagger (Swashbuckle)
+            builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddOpenApi();
+            builder.Services.AddSwaggerGen(options =>
+            {
+                options.SwaggerDoc("v1", new OpenApiInfo
+                {
+                    Title = "CineTec API",
+                    Version = "v1",
+                    Description = "API REST para la gestión de cartelera, funciones, mapa de butacas y reservas de CineTec (CU-01 a CU-09)."
+                });
+
+                var bearerScheme = new OpenApiSecurityScheme
+                {
+                    Name = "Authorization",
+                    Description = "Autenticación JWT usando esquema Bearer. Ingrese únicamente el token generado por POST /api/auth/login.",
+                    In = ParameterLocation.Header,
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT"
+                };
+
+                options.AddSecurityDefinition("Bearer", bearerScheme);
+                options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+                {
+                    [new OpenApiSecuritySchemeReference("Bearer", document)] = new List<string>()
+                });
+
+                var apiXml = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
+                var apiXmlPath = Path.Combine(AppContext.BaseDirectory, apiXml);
+                if (File.Exists(apiXmlPath))
+                    options.IncludeXmlComments(apiXmlPath, includeControllerXmlComments: true);
+
+                var coreXml = "CineTec.Core.xml";
+                var coreXmlPath = Path.Combine(AppContext.BaseDirectory, coreXml);
+                if (File.Exists(coreXmlPath))
+                    options.IncludeXmlComments(coreXmlPath);
+            });
 
             var app = builder.Build();
 
@@ -131,6 +167,14 @@ namespace CineTec.Api
             if (app.Environment.IsDevelopment())
             {
                 app.MapOpenApi();
+                app.UseSwagger();
+                app.UseSwaggerUI(options =>
+                {
+                    options.SwaggerEndpoint("/swagger/v1/swagger.json", "CineTec API v1");
+                    options.RoutePrefix = "swagger";
+                    options.DocumentTitle = "CineTec API - Swagger UI";
+                    options.DisplayRequestDuration();
+                });
             }
 
             app.UseHttpsRedirection();
