@@ -1,0 +1,838 @@
+{
+  "info": {
+    "_postman_id": "a7f2c110-8e3a-4b92-9c10-c1e7ec202601",
+    "name": "CineTec API (CU-01 a CU-09)",
+    "description": "Colección oficial de CineTec con todos los casos de uso (CU-01 a CU-09), caminos felices, errores controlados y guardado automático del token JWT en {{token}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Auth (CU-01 y CU-02)",
+      "item": [
+        {
+          "name": "CU-01 Registrar Usuario (200 OK)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Ana Torres\",\n  \"correo\": \"ana.torres@cinetec.com\",\n  \"password\": \"Ana12345\",\n  \"rol\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Registra un nuevo usuario asignando el rol «Cliente» por defecto (RN-02)."
+          }
+        },
+        {
+          "name": "CU-01 Registrar Usuario - Correo Duplicado (400 Bad Request)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Cliente Repetido\",\n  \"correo\": \"cliente@cinetec.com\",\n  \"password\": \"1234\",\n  \"rol\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Error controlado RN-01: correo electrónico ya registrado."
+          }
+        },
+        {
+          "name": "CU-02 Login Cliente (200 OK - guarda token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const json = pm.response.json();",
+                  "    if (json.data && json.data.token) {",
+                  "        pm.environment.set(\"token\", json.data.token);",
+                  "        pm.test(\"Token JWT de Cliente guardado\", function () {",
+                  "            pm.expect(json.data.token).to.be.a(\"string\").and.not.empty;",
+                  "        });",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"cliente@cinetec.com\",\n  \"password\": \"1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Inicia sesión como Cliente y guarda automáticamente {{token}}. Nota: si re-ejecutaste database/cinetec_db.sql desde cero, usa \"Cliente123!\"."
+          }
+        },
+        {
+          "name": "CU-02 Login Administrador (200 OK - guarda token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const json = pm.response.json();",
+                  "    if (json.data && json.data.token) {",
+                  "        pm.environment.set(\"token\", json.data.token);",
+                  "        pm.test(\"Token JWT de Administrador guardado\", function () {",
+                  "            pm.expect(json.data.token).to.be.a(\"string\").and.not.empty;",
+                  "        });",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"admin@cinetec.com\",\n  \"password\": \"1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Inicia sesión como Administrador y guarda {{token}} para probar CU-09. Nota: si re-ejecutaste database/cinetec_db.sql desde cero, usa \"Admin123!\"."
+          }
+        },
+        {
+          "name": "CU-02 Login Credenciales Invalidas (401 Unauthorized)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"cliente@cinetec.com\",\n  \"password\": \"clave_incorrecta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Error controlado RN-03: credenciales inválidas sin indicar cuál campo falló."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Movies (CU-03 y CU-09)",
+      "item": [
+        {
+          "name": "CU-03 Consultar Cartelera Activa (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/movies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ]
+            },
+            "description": "Endpoint público. Lista películas con estado «Activa» (RN-04)."
+          }
+        },
+        {
+          "name": "CU-03 Consultar Pelicula por ID (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/movies/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "movies",
+                "1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CU-03 Pelicula Inexistente (404 Not Found)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/movies/999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "movies",
+                "999"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CU-09 Crear Pelicula - Admin (201 Created)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const json = pm.response.json();",
+                  "    if (json.data && json.data.id) {",
+                  "        pm.environment.set(\"movie_id\", json.data.id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Duna: Parte Dos\",\n  \"sinopsis\": \"Paul Atreides se une a Chani y a los Fremen en una guerra de venganza.\",\n  \"duracionMinutos\": 166,\n  \"clasificacion\": \"PG-13\",\n  \"genero\": \"Ciencia Ficción\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/movies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ]
+            },
+            "description": "Requiere token de Administrador (RN-13). Si ejecutas con token de Cliente responderá 403 Forbidden."
+          }
+        },
+        {
+          "name": "CU-09 Crear Pelicula - Datos Invalidos (400 Bad Request)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"\",\n  \"sinopsis\": \"Sin datos obligatorios\",\n  \"duracionMinutos\": 0,\n  \"clasificacion\": \"\",\n  \"genero\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/movies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "movies"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CU-09 Editar Pelicula - Admin (200 OK)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Duna: Parte Dos (Edición Especial)\",\n  \"sinopsis\": \"Versión extendida para salas IMAX.\",\n  \"duracionMinutos\": 170,\n  \"clasificacion\": \"PG-13\",\n  \"genero\": \"Ciencia Ficción\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/movies/{{movie_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "movies",
+                "{{movie_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CU-09 Baja Logica Pelicula - Admin (204 No Content)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/movies/{{movie_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "movies",
+                "{{movie_id}}"
+              ]
+            },
+            "description": "Cambia el estado de la película a «Inactiva» sin eliminarla físicamente (RN-14)."
+          }
+        },
+        {
+          "name": "CU-09 Baja Pelicula Inexistente (404 Not Found)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/movies/9999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "movies",
+                "9999"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Showtimes (CU-04 y CU-05)",
+      "item": [
+        {
+          "name": "CU-04 Consultar Funciones Proximas (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/showtimes",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "showtimes"
+              ]
+            },
+            "description": "Lista funciones activas futuras (RN-05)."
+          }
+        },
+        {
+          "name": "CU-04 Filtrar Funciones por Fecha (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/showtimes?fecha=2026-12-02",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "showtimes"
+              ],
+              "query": [
+                {
+                  "key": "fecha",
+                  "value": "2026-12-02"
+                }
+              ]
+            },
+            "description": "Filtra las funciones activas de una fecha AAAA-MM-DD (RN-06)."
+          }
+        },
+        {
+          "name": "CU-04 Filtro Fecha Invalida - Ignora filtro (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/showtimes?fecha=fecha-invalida",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "showtimes"
+              ],
+              "query": [
+                {
+                  "key": "fecha",
+                  "value": "fecha-invalida"
+                }
+              ]
+            },
+            "description": "RN-06: si la fecha no es válida, ignora el filtro sin error."
+          }
+        },
+        {
+          "name": "CU-05 Ver Mapa de Butacas (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/showtimes/5/seats",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "showtimes",
+                "5",
+                "seats"
+              ]
+            },
+            "description": "Devuelve el mapa de filas, columnas y estado de cada butaca (libre/ocupada)."
+          }
+        },
+        {
+          "name": "CU-05 Mapa de Butacas - Funcion Inexistente (404 Not Found)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/showtimes/999/seats",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "showtimes",
+                "999",
+                "seats"
+              ]
+            },
+            "description": "Error controlado RN-07: función no disponible o inexistente."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reservations (CU-06, CU-07 y CU-08)",
+      "item": [
+        {
+          "name": "CU-06 Crear Reserva (201 Created)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const json = pm.response.json();",
+                  "    if (json.data && json.data.compraId) {",
+                  "        pm.environment.set(\"compra_id\", json.data.compraId);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"funcionId\": 5,\n  \"butacasIds\": [1, 2]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/reservations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "reservations"
+              ]
+            },
+            "description": "Requiere token de Cliente. Crea reserva transaccional y guarda {{compra_id}}."
+          }
+        },
+        {
+          "name": "CU-06 Crear Reserva - Butacas Ocupadas (409 Conflict)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"funcionId\": 5,\n  \"butacasIds\": [1, 2]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/reservations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "reservations"
+              ]
+            },
+            "description": "Error controlado RN-09: si ejecutas justo después de crear la reserva anterior, devuelve 409 Conflict."
+          }
+        },
+        {
+          "name": "CU-06 Crear Reserva - Sin Butacas (400 Bad Request)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"funcionId\": 5,\n  \"butacasIds\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/reservations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "reservations"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CU-07 Consultar Mis Reservas (200 OK)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/reservations/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "reservations",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CU-07 Consultar Mis Reservas - Sin Token (401 Unauthorized)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/reservations/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "reservations",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "CU-08 Cancelar Reserva Propia (204 No Content)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/reservations/{{compra_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "reservations",
+                "{{compra_id}}"
+              ]
+            },
+            "description": "Cancela la reserva {{compra_id}} y libera las butacas (RN-11, RN-12)."
+          }
+        },
+        {
+          "name": "CU-08 Cancelar Reserva Inexistente (404 Not Found)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/reservations/9999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "reservations",
+                "9999"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
