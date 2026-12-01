@@ -1,17 +1,23 @@
-﻿
-using CineTec.Core.DTOs;
+﻿using CineTec.Core.DTOs;
+using CineTec.Core.Exceptions;
 using CineTec.Core.Interfaces;
 using CineTec.Services.Interfaces;
+using CineTec.Services.Validators;
+using FluentValidation;
 
 namespace CineTec.Services.Services
 {
     public class ReservaService : IReservaService
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IValidator<CrearReservaDto> _validator;
 
-        public ReservaService(IUnitOfWork unitOfWork)
+        public ReservaService(
+            IUnitOfWork unitOfWork,
+            IValidator<CrearReservaDto> validator)
         {
             _unitOfWork = unitOfWork;
+            _validator = validator;
         }
 
         public Task<IEnumerable<ReservaDto>> GetMisReservasAsync(int usuarioId)
@@ -20,65 +26,48 @@ namespace CineTec.Services.Services
                 .GetByUsuarioIdAsync(usuarioId);
         }
 
-        public async Task<ReservaOperacionDto> CrearReservaAsync(
+        public async Task<ReservaCreadaDto> CrearReservaAsync(
             int usuarioId, CrearReservaDto dto)
         {
             if (usuarioId <= 0)
-                return Error(401, "Usuario no autenticado.");
+                throw new BusinessException("Usuario no autenticado.", 401);
 
-            if (dto == null || dto.ButacasIds == null ||
-                dto.ButacasIds.Count == 0)
-                return Error(400, "Debe seleccionar al menos una butaca.");
+            await _validator.EnsureValidAsync(dto);
 
-            if (dto.ButacasIds.Any(x => x <= 0) ||
-                dto.ButacasIds.Distinct().Count() != dto.ButacasIds.Count)
-                return Error(400, "Los identificadores de butacas no son válidos.");
+            var result = await ExecuteInTransactionAsync(
+                () => _unitOfWork.ReservaRepository.CreateAsync(usuarioId, dto));
 
-            await _unitOfWork.BeginTransactionAsync();
-
-            try
-            {
-                var result = await _unitOfWork.ReservaRepository
-                    .CreateAsync(usuarioId, dto);
-
-                if (!result.Success)
-                {
-                    await _unitOfWork.RollbackAsync();
-                    return result;
-                }
-
-                await _unitOfWork.CommitAsync();
-
-                return result;
-            }
-            catch
-            {
-                await _unitOfWork.RollbackAsync();
-                throw;
-            }
+            return result.Data!;
         }
 
-        public async Task<ReservaOperacionDto> CancelarReservaAsync(
+        public async Task CancelarReservaAsync(
             int compraId, int usuarioId)
         {
-            if (compraId <= 0 || usuarioId <= 0)
-                return Error(400, "Los identificadores no son válidos.");
+            if (usuarioId <= 0)
+                throw new BusinessException("Usuario no autenticado.", 401);
 
+            if (compraId <= 0)
+                throw new BusinessException("El identificador de la reserva no es válido.", 400);
+
+            await ExecuteInTransactionAsync(
+                () => _unitOfWork.ReservaRepository.CancelAsync(compraId, usuarioId));
+        }
+
+        private async Task<ReservaOperacionDto> ExecuteInTransactionAsync(
+            Func<Task<ReservaOperacionDto>> operation)
+        {
             await _unitOfWork.BeginTransactionAsync();
 
             try
             {
-                var result = await _unitOfWork.ReservaRepository
-                    .CancelAsync(compraId, usuarioId);
-
+                var result = await operation();
                 if (!result.Success)
                 {
                     await _unitOfWork.RollbackAsync();
-                    return result;
+                    throw new BusinessException(result.Message, result.StatusCode);
                 }
 
                 await _unitOfWork.CommitAsync();
-
                 return result;
             }
             catch
@@ -86,17 +75,6 @@ namespace CineTec.Services.Services
                 await _unitOfWork.RollbackAsync();
                 throw;
             }
-        }
-
-        private static ReservaOperacionDto Error(
-            int statusCode, string message)
-        {
-            return new ReservaOperacionDto
-            {
-                Success = false,
-                StatusCode = statusCode,
-                Message = message
-            };
         }
     }
 }

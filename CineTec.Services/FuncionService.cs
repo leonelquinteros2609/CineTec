@@ -1,6 +1,7 @@
-﻿
-using CineTec.Core.DTOs;
+﻿using CineTec.Core.DTOs;
+using CineTec.Core.Exceptions;
 using CineTec.Core.Interfaces;
+using CineTec.Core.QueryFilters;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -15,14 +16,20 @@ namespace CineTec.Services
             _unitOfWork = unitOfWork;
         }
 
-        public Task<IEnumerable<FuncionDto>> GetActiveShowtimesAsync(string? fecha)
+        public Task<IEnumerable<FuncionDto>> GetActiveShowtimesAsync(FuncionQueryFilter? filter = null)
         {
-            return _unitOfWork.FuncionRepository.GetActiveShowtimesAsync(fecha);
+            return _unitOfWork.FuncionRepository.GetActiveShowtimesAsync(filter);
         }
 
-        public Task<object?> GetSeatsByShowtimeIdAsync(int id)
+        public async Task<object> GetSeatsByShowtimeIdAsync(int id)
         {
-            return _unitOfWork.FuncionRepository.GetSeatsByShowtimeIdAsync(id);
+            var mapa = await _unitOfWork.FuncionRepository.GetSeatsByShowtimeIdAsync(id);
+            if (mapa == null)
+            {
+                throw new BusinessException("Función no disponible o inexistente.", 404);
+            }
+
+            return mapa;
         }
     }
 }

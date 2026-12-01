@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-using CineTec.Core.DTOs;
+﻿using CineTec.Core.DTOs;
 
 namespace CineTec.Services.Interfaces
 {
@@ -10,12 +6,10 @@ namespace CineTec.Services.Interfaces
     {
         Task<IEnumerable<ReservaDto>> GetMisReservasAsync(int usuarioId);
 
-        Task<ReservaOperacionDto> CrearReservaAsync(
+        Task<ReservaCreadaDto> CrearReservaAsync(
             int usuarioId, CrearReservaDto dto);
 
-        Task<ReservaOperacionDto> CancelarReservaAsync(
+        Task CancelarReservaAsync(
             int compraId, int usuarioId);
     }
 }
-
-

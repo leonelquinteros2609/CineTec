@@ -2,6 +2,7 @@
 using CineTec.Core.DTOs;
 using CineTec.Core.Entities;
 using CineTec.Core.Interfaces;
+using CineTec.Core.QueryFilters;
 using CineTec.Infrastructure.Data;
 using Dapper;
 using System;
@@ -18,20 +19,30 @@ namespace CineTec.Infrastructure.Repositories
         {
         }
 
-        public async Task<IEnumerable<FuncionDto>> GetActiveShowtimesAsync(string? fecha)
+        public async Task<IEnumerable<FuncionDto>> GetActiveShowtimesAsync(FuncionQueryFilter? filter = null)
         {
             var query = _context.Funciones
                 .Include(f => f.Pelicula)
                 .Include(f => f.Sala)
                 .Where(f => f.Estado == "Activa");
 
-            if (!string.IsNullOrEmpty(fecha) && DateTime.TryParse(fecha, out var fechaFiltro))
+            if (!string.IsNullOrEmpty(filter?.Fecha) && DateTime.TryParse(filter.Fecha, out var fechaFiltro))
             {
                 query = query.Where(f => f.FechaHoraInicio.Date == fechaFiltro.Date);
             }
             else
             {
                 query = query.Where(f => f.FechaHoraInicio >= DateTime.Now);
+            }
+
+            if (filter?.PeliculaId.HasValue == true)
+            {
+                query = query.Where(f => f.PeliculaId == filter.PeliculaId.Value);
+            }
+
+            if (filter?.SalaId.HasValue == true)
+            {
+                query = query.Where(f => f.SalaId == filter.SalaId.Value);
             }
 
             var funciones = await query.Select(f => new FuncionDto

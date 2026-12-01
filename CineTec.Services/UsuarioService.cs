@@ -1,9 +1,10 @@
-﻿
+﻿using AutoMapper;
 using CineTec.Core.DTOs;
 using CineTec.Core.Entities;
+using CineTec.Core.Exceptions;
 using CineTec.Core.Interfaces;
+using CineTec.Services.Validators;
 using FluentValidation;
-using System.Linq;
 
 namespace CineTec.Services
 {
@@ -11,31 +12,27 @@ namespace CineTec.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IPasswordService _passwordService;
+        private readonly IMapper _mapper;
         private readonly IValidator<UsuarioDto> _usuarioValidator;
+        private readonly IValidator<LoginDto> _loginValidator;
 
         public UsuarioService(
             IUnitOfWork unitOfWork,
             IPasswordService passwordService,
-            IValidator<UsuarioDto> usuarioValidator)
+            IMapper mapper,
+            IValidator<UsuarioDto> usuarioValidator,
+            IValidator<LoginDto> loginValidator)
         {
             _unitOfWork = unitOfWork;
             _passwordService = passwordService;
+            _mapper = mapper;
             _usuarioValidator = usuarioValidator;
+            _loginValidator = loginValidator;
         }
 
-        public async Task<(bool Success, string Message, UsuarioAuthDto? Data)>
-            RegisterAsync(UsuarioDto dto)
+        public async Task<UsuarioAuthDto> RegisterAsync(UsuarioDto dto)
         {
-            var validationResult =
-                await _usuarioValidator.ValidateAsync(dto);
-
-            if (!validationResult.IsValid)
-            {
-                var errores = string.Join(" ",
-                    validationResult.Errors.Select(x => x.ErrorMessage));
-
-                return (false, errores, null);
-            }
+            await _usuarioValidator.EnsureValidAsync(dto);
 
             string correo = dto.Correo.Trim().ToLowerInvariant();
 
@@ -43,7 +40,9 @@ namespace CineTec.Services
                 .GetByCorreoAsync(correo);
 
             if (existe != null)
-                return (false, "El correo electrónico ya se encuentra registrado", null);
+            {
+                throw new BusinessException("El correo electrónico ya se encuentra registrado.", 400);
+            }
 
             var rol = string.IsNullOrWhiteSpace(dto.Rol) ? "Cliente" : dto.Rol.Trim();
             if (rol != "Cliente" && rol != "Administrador" && rol != "Taquillero")
@@ -57,25 +56,18 @@ namespace CineTec.Services
                 Correo = correo,
                 PasswordHash = _passwordService.Hash(dto.Password),
                 Rol = rol,
-                FechaCreacion = DateTime.Now
+                FechaCreacion = DateTime.UtcNow
             };
 
             await _unitOfWork.UsuarioRepository.Add(usuario);
             await _unitOfWork.SaveChangesAsync();
 
-            return (true, "Usuario registrado exitosamente.",
-                CrearUsuarioDto(usuario));
+            return _mapper.Map<UsuarioAuthDto>(usuario);
         }
 
-        public async Task<(bool Success, string Message, UsuarioAuthDto? Data)>
-            LoginAsync(LoginDto dto)
+        public async Task<UsuarioAuthDto> LoginAsync(LoginDto dto)
         {
-            if (string.IsNullOrWhiteSpace(dto.Correo) ||
-                string.IsNullOrWhiteSpace(dto.Password))
-            {
-                return (false,
-                    "Correo y contraseña son obligatorios.", null);
-            }
+            await _loginValidator.EnsureValidAsync(dto);
 
             string correo = dto.Correo.Trim().ToLowerInvariant();
 
@@ -85,33 +77,18 @@ namespace CineTec.Services
             if (usuario == null ||
                 !_passwordService.Check(usuario.PasswordHash, dto.Password))
             {
-                return (false, "Credenciales inválidas.", null);
+                throw new BusinessException("Credenciales inválidas.", 401);
             }
 
-           
+            // Migra contraseñas semilla en texto plano a PBKDF2 en el primer inicio de sesión
             if (usuario.PasswordHash.Split('.').Length != 3)
             {
-                usuario.PasswordHash =
-                    _passwordService.Hash(dto.Password);
-
+                usuario.PasswordHash = _passwordService.Hash(dto.Password);
                 _unitOfWork.UsuarioRepository.Update(usuario);
-
                 await _unitOfWork.SaveChangesAsync();
             }
 
-            return (true, "Inicio de sesión exitoso.",
-                CrearUsuarioDto(usuario));
-        }
-
-        private static UsuarioAuthDto CrearUsuarioDto(Usuario usuario)
-        {
-            return new UsuarioAuthDto
-            {
-                Id = usuario.Id,
-                Nombre = usuario.Nombre,
-                Correo = usuario.Correo,
-                Rol = usuario.Rol
-            };
+            return _mapper.Map<UsuarioAuthDto>(usuario);
         }
     }
 }

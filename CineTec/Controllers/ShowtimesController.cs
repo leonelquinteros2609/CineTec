@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using CineTec.Core.DTOs;
 using CineTec.Core.Interfaces;
+using CineTec.Core.QueryFilters;
 using CineTec.Api.Responses;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -23,19 +24,19 @@ namespace CineTec.Api.Controllers
         }
 
         /// <summary>
-        /// CU-04: Consulta las funciones activas próximas, con filtro opcional por fecha.
+        /// CU-04: Consulta las funciones activas próximas, con filtro opcional por fecha, película o sala.
         /// </summary>
         /// <remarks>
         /// Si no se envía fecha (o el formato no es válido según RN-06), retorna las funciones activas cuya hora de inicio no ha pasado (RN-05).
         /// Si se envía una fecha válida (ej. 2026-12-02), filtra las funciones que inician ese día.
         /// </remarks>
-        /// <param name="fecha">Fecha opcional en formato AAAA-MM-DD (ej. 2026-12-02).</param>
+        /// <param name="filter">Filtros de consulta (fecha, peliculaId, salaId).</param>
         /// <response code="200">Lista de funciones activas coincidentes.</response>
         [HttpGet]
         [ProducesResponseType(typeof(ApiResponse<IEnumerable<FuncionDto>>), StatusCodes.Status200OK)]
-        public async Task<IActionResult> GetShowtimes([FromQuery] string? fecha)
+        public async Task<IActionResult> GetShowtimes([FromQuery] FuncionQueryFilter filter)
         {
-            var funciones = await _funcionService.GetActiveShowtimesAsync(fecha);
+            var funciones = await _funcionService.GetActiveShowtimesAsync(filter);
             return Ok(new ApiResponse<IEnumerable<FuncionDto>>(funciones));
         }
 
@@ -50,15 +51,10 @@ namespace CineTec.Api.Controllers
         /// <response code="404">La función no existe o no está activa (RN-07).</response>
         [HttpGet("{id:int}/seats")]
         [ProducesResponseType(typeof(ApiResponse<MapaButacasDto>), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetSeats(int id)
         {
             var seatsMap = await _funcionService.GetSeatsByShowtimeIdAsync(id);
-            if (seatsMap == null)
-            {
-                return NotFound(new { message = "Función no disponible o inexistente" });
-            }
-
             return Ok(new ApiResponse<object>(seatsMap));
         }
     }

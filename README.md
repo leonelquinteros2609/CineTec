@@ -55,8 +55,9 @@ Cliente HTTP (Swagger UI / Postman)
 │ CineTec.Api (carpeta CineTec/)                                          │
 │  • Controllers: AuthController, MoviesController, ShowtimesController,  │
 │                 ReservationsController                                  │
-│  • Responses:   ApiResponse<T>                                          │
-│  • Program.cs:  JWT Bearer, DI (AddScoped/Singleton), OpenAPI/SwaggerUI │
+│  • Filters:     GlobalExceptionFilter (captura BusinessException)       │
+│  • Responses:   ApiResponse<T> (éxito y error JSON estandarizado)       │
+│  • Program.cs:  JWT Bearer, DI, FluentValidation, OpenAPI/SwaggerUI     │
 └───────────────────────────────┬─────────────────────────────────────────┘
                                 │ depende de interfaces y servicios
                                 ▼
@@ -65,14 +66,19 @@ Cliente HTTP (Swagger UI / Postman)
 │  • Services: UsuarioService,          │◄──┤  • Entities (BaseEntity,    │
 │    PeliculaService, FuncionService,   │   │    Usuario, Pelicula, Sala, │
 │    ReservaService                     │   │    Funcion, Butaca)         │
-│  • Validators: UsuarioDtoValidator    │   │  • DTOs & Enums (RoleType)  │
-│  • Mappings:   MappingProfile         │   │  • Interfaces (IUnitOfWork, │
-└───────────────────────────────┬───────┘   │    IDapperContext, Repos)   │
-                                │           │  • Services: PasswordService│
-                                ▼           └──────────────▲──────────────┘
+│  • Validators: UsuarioDtoValidator,   │   │  • DTOs, QueryFilters &     │
+│    LoginDtoValidator,                 │   │    Exceptions (BusinessEx.) │
+│    CrearPeliculaDtoValidator,         │   │  • Enums (RoleType)         │
+│    CrearReservaDtoValidator           │   │  • Interfaces (IUnitOfWork, │
+│  • Mappings:   MappingProfile         │   │    IDapperContext, Repos)   │
+└───────────────────────────────┬───────┘   │  • Services: PasswordService│
+                                │           └──────────────▲──────────────┘
+                                ▼                          │
 ┌──────────────────────────────────────────────────────────┴──────────────┐
 │ CineTec.Infrastructure (carpeta CineTec.Infrastucture/)                 │
-│  • Data:         CineTecContext (EF Core), DapperContext (AsyncLocal)   │
+│  • Data:         CineTecContext + Configurations/ (UserConfiguration,   │
+│                  PeliculaConfiguration, SalaConfiguration, etc.),       │
+│                  DapperContext (AsyncLocal)                             │
 │  • Queries:      ReservaQueries                                         │
 │  • Repositories: UnitOfWork, BaseRepository, UsuarioRepository,         │
 │                  PeliculaRepository, FuncionRepository,                 │
@@ -256,22 +262,23 @@ mysql -u root -p < database/cinetec_db.sql
    dotnet run --project CineTec/CineTec.Api.csproj
    ```
 
-### URLs Locales (entorno `Development`)
-* **Perfil `http`:** `http://localhost:5227`
-* **Perfil `https`:** `https://localhost:7282` y `http://localhost:5227`
+### URLs Desplegadas y Locales
+* **Producción (Azure App Service):** `https://cinetec-api-sl.azurewebsites.net`
+* **Perfil local `http`:** `http://localhost:5227`
+* **Perfil local `https`:** `https://localhost:7282` y `http://localhost:5227`
 * **Perfil IIS Express (Visual Studio):** `https://localhost:44309`
 
 ---
 
 ## 9. Documentación Interactiva: Swagger UI y OpenAPI
 
-En entorno **Development**, la API expone tanto el documento OpenAPI estándar como la interfaz interactiva de **Swagger UI** con soporte integrado para autenticación **JWT Bearer**:
+Tanto en **Producción (Azure)** como en entorno local **Development**, la API expone el documento OpenAPI estándar y la interfaz interactiva de **Swagger UI** con soporte integrado para autenticación **JWT Bearer**:
 
-| Recurso | URL Local (Kestrel HTTP) | URL Local (IIS Express) |
+| Recurso | URL Pública (Azure) | URL Local (Kestrel HTTP) |
 | :--- | :--- | :--- |
-| **Swagger UI (interactivo)** | `http://localhost:5227/swagger` | `https://localhost:44309/swagger` |
-| **Swagger JSON** | `http://localhost:5227/swagger/v1/swagger.json` | `https://localhost:44309/swagger/v1/swagger.json` |
-| **OpenAPI 3.x JSON** | `http://localhost:5227/openapi/v1.json` | `https://localhost:44309/openapi/v1.json` |
+| **Swagger UI (interactivo)** | `https://cinetec-api-sl.azurewebsites.net/swagger` | `http://localhost:5227/swagger` |
+| **Swagger JSON** | `https://cinetec-api-sl.azurewebsites.net/swagger/v1/swagger.json` | `http://localhost:5227/swagger/v1/swagger.json` |
+| **OpenAPI 3.x JSON** | `https://cinetec-api-sl.azurewebsites.net/openapi/v1.json` | `http://localhost:5227/openapi/v1.json` |
 
 ### Cómo probar endpoints protegidos en Swagger UI
 1. Ejecute **`POST /api/auth/login`** desde Swagger con un usuario de prueba (`cliente@cinetec.com` o `admin@cinetec.com`).
@@ -299,9 +306,9 @@ El repositorio incluye los archivos de configuración y entorno en la carpeta [`
 
 ```text
 CineTec/
-├── CineTec/                      # Proyecto CineTec.Api (Controllers, Responses, Program.cs, appsettings.json)
-├── CineTec.Core/                 # Entidades, DTOs, Enums, Interfaces, PasswordService
-├── CineTec.Infrastucture/        # CineTecContext, DapperContext, UnitOfWork, Repositorios y Queries SQL
+├── CineTec/                      # Proyecto CineTec.Api (Controllers, Filters, Responses, Program.cs)
+├── CineTec.Core/                 # Entidades, DTOs, QueryFilters, Exceptions, Interfaces, PasswordService
+├── CineTec.Infrastucture/        # CineTecContext, Configurations/, DapperContext, UnitOfWork, Repositorios
 ├── CineTec.Services/             # Servicios de negocio, MappingProfile y Validadores FluentValidation
 ├── database/
 │   └── cinetec_db.sql            # Script SQL de creación (8 tablas) y datos semilla

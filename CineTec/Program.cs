@@ -1,4 +1,7 @@
+using CineTec.Api.Filters;
+using CineTec.Api.Responses;
 using CineTec.Core.Interfaces;
+using Microsoft.AspNetCore.Mvc;
 using CineTec.Infrastructure.Data;
 using CineTec.Infrastructure.Repositories;
 using CineTec.Services;
@@ -120,7 +123,21 @@ namespace CineTec.Api
             #endregion
 
             // Add services to the container.
-            builder.Services.AddControllers();
+            builder.Services.AddControllers(options =>
+            {
+                options.Filters.Add<GlobalExceptionFilter>();
+            }).ConfigureApiBehaviorOptions(options =>
+            {
+                options.InvalidModelStateResponseFactory = context =>
+                {
+                    var errors = string.Join(" ", context.ModelState.Values
+                        .SelectMany(v => v.Errors)
+                        .Select(e => e.ErrorMessage));
+
+                    return new BadRequestObjectResult(ApiResponse<object>.Fail(
+                        string.IsNullOrWhiteSpace(errors) ? "Datos de entrada inválidos." : errors));
+                };
+            });
 
             // OpenAPI y Swagger (Swashbuckle)
             builder.Services.AddEndpointsApiExplorer();
@@ -164,18 +181,16 @@ namespace CineTec.Api
             var app = builder.Build();
 
             // Configure the HTTP request pipeline.
-            if (app.Environment.IsDevelopment())
+            // Swagger y OpenAPI disponibles en desarrollo y despliegue (Azure)
+            app.MapOpenApi();
+            app.UseSwagger();
+            app.UseSwaggerUI(options =>
             {
-                app.MapOpenApi();
-                app.UseSwagger();
-                app.UseSwaggerUI(options =>
-                {
-                    options.SwaggerEndpoint("/swagger/v1/swagger.json", "CineTec API v1");
-                    options.RoutePrefix = "swagger";
-                    options.DocumentTitle = "CineTec API - Swagger UI";
-                    options.DisplayRequestDuration();
-                });
-            }
+                options.SwaggerEndpoint("/swagger/v1/swagger.json", "CineTec API v1");
+                options.RoutePrefix = "swagger";
+                options.DocumentTitle = "CineTec API - Swagger UI";
+                options.DisplayRequestDuration();
+            });
 
             app.UseHttpsRedirection();
 

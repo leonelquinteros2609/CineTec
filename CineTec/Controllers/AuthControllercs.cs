@@ -40,16 +40,12 @@ namespace CineTec.Api.Controllers
         /// <response code="400">Datos inválidos o el correo electrónico ya se encuentra registrado.</response>
         [HttpPost("register")]
         [ProducesResponseType(typeof(ApiResponse<UsuarioAuthDto>), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> Register(
             [FromBody] UsuarioDto registerDto)
         {
-            var result = await _usuarioService.RegisterAsync(registerDto);
-
-            if (!result.Success)
-                return BadRequest(new { message = result.Message });
-
-            return Ok(new ApiResponse<UsuarioAuthDto>(result.Data!));
+            var usuario = await _usuarioService.RegisterAsync(registerDto);
+            return Ok(new ApiResponse<UsuarioAuthDto>(usuario, "Usuario registrado exitosamente."));
         }
 
         /// <summary>
@@ -63,17 +59,11 @@ namespace CineTec.Api.Controllers
         /// <response code="401">Credenciales inválidas.</response>
         [HttpPost("login")]
         [ProducesResponseType(typeof(ApiResponse<AuthResponseDto>), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> Login(
             [FromBody] LoginDto loginDto)
         {
-            var result = await _usuarioService.LoginAsync(loginDto);
-
-            if (!result.Success)
-                return Unauthorized(new { message = result.Message });
-
-            var usuario = result.Data!;
-
+            var usuario = await _usuarioService.LoginAsync(loginDto);
             string token = GenerateToken(usuario);
 
             var response = new AuthResponseDto
@@ -82,7 +72,7 @@ namespace CineTec.Api.Controllers
                 Usuario = usuario
             };
 
-            return Ok(new ApiResponse<AuthResponseDto>(response));
+            return Ok(new ApiResponse<AuthResponseDto>(response, "Inicio de sesión exitoso."));
         }
 
         private string GenerateToken(UsuarioAuthDto usuario)

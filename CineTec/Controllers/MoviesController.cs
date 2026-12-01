@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using CineTec.Core.DTOs;
 using CineTec.Core.Enums;
 using CineTec.Core.Interfaces;
+using CineTec.Core.QueryFilters;
 using CineTec.Api.Responses;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -28,14 +29,15 @@ namespace CineTec.Api.Controllers
         /// CU-03: Consulta las películas activas actualmente en cartelera.
         /// </summary>
         /// <remarks>
-        /// Endpoint público. Retorna únicamente películas con estado «Activa» (RN-04).
+        /// Endpoint público. Retorna únicamente películas con estado «Activa» (RN-04), con filtros opcionales por título, género o clasificación.
         /// </remarks>
+        /// <param name="filter">Filtros opcionales de consulta.</param>
         /// <response code="200">Lista de películas activas en cartelera.</response>
         [HttpGet]
         [ProducesResponseType(typeof(ApiResponse<IEnumerable<PeliculaDto>>), StatusCodes.Status200OK)]
-        public async Task<IActionResult> GetMovies()
+        public async Task<IActionResult> GetMovies([FromQuery] PeliculaQueryFilter filter)
         {
-            var peliculas = await _peliculaService.GetAllActiveMoviesAsync();
+            var peliculas = await _peliculaService.GetAllActiveMoviesAsync(filter);
             return Ok(new ApiResponse<IEnumerable<PeliculaDto>>(peliculas));
         }
 
@@ -47,15 +49,10 @@ namespace CineTec.Api.Controllers
         /// <response code="404">La película no existe.</response>
         [HttpGet("{id:int}")]
         [ProducesResponseType(typeof(ApiResponse<PeliculaDto>), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetMovieById(int id)
         {
             var pelicula = await _peliculaService.GetByIdAsync(id);
-            if (pelicula == null)
-            {
-                return NotFound(new { message = "Película no encontrada." });
-            }
-
             return Ok(new ApiResponse<PeliculaDto>(pelicula));
         }
 
@@ -73,21 +70,13 @@ namespace CineTec.Api.Controllers
         [Authorize(Roles = nameof(RoleType.Administrador))]
         [HttpPost]
         [ProducesResponseType(typeof(ApiResponse<PeliculaDto>), StatusCodes.Status201Created)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> CreateMovie([FromBody] CrearPeliculaDto dto)
         {
-            if (dto == null || string.IsNullOrWhiteSpace(dto.Titulo) ||
-                string.IsNullOrWhiteSpace(dto.Clasificacion) ||
-                string.IsNullOrWhiteSpace(dto.Genero) ||
-                dto.GetDuracion() <= 0)
-            {
-                return BadRequest(new { message = "Faltan datos obligatorios o los datos son inválidos." });
-            }
-
             var nuevaPelicula = await _peliculaService.CreateAsync(dto);
-            return StatusCode(201, new ApiResponse<PeliculaDto>(nuevaPelicula));
+            return StatusCode(201, new ApiResponse<PeliculaDto>(nuevaPelicula, "Película creada correctamente."));
         }
 
         /// <summary>
@@ -103,27 +92,14 @@ namespace CineTec.Api.Controllers
         [Authorize(Roles = nameof(RoleType.Administrador))]
         [HttpPut("{id:int}")]
         [ProducesResponseType(typeof(ApiResponse<PeliculaDto>), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> UpdateMovie(int id, [FromBody] CrearPeliculaDto dto)
         {
-            if (dto == null || string.IsNullOrWhiteSpace(dto.Titulo) ||
-                string.IsNullOrWhiteSpace(dto.Clasificacion) ||
-                string.IsNullOrWhiteSpace(dto.Genero) ||
-                dto.GetDuracion() <= 0)
-            {
-                return BadRequest(new { message = "Faltan datos obligatorios o los datos son inválidos." });
-            }
-
             var peliculaActualizada = await _peliculaService.UpdateAsync(id, dto);
-            if (peliculaActualizada == null)
-            {
-                return NotFound(new { message = "Película no encontrada." });
-            }
-
-            return Ok(new ApiResponse<PeliculaDto>(peliculaActualizada));
+            return Ok(new ApiResponse<PeliculaDto>(peliculaActualizada, "Película actualizada correctamente."));
         }
 
         /// <summary>
@@ -142,15 +118,10 @@ namespace CineTec.Api.Controllers
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> DeleteMovie(int id)
         {
-            var eliminado = await _peliculaService.DeleteAsync(id);
-            if (!eliminado)
-            {
-                return NotFound(new { message = "Película no encontrada." });
-            }
-
+            await _peliculaService.DeleteAsync(id);
             return NoContent();
         }
     }
