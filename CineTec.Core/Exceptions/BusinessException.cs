@@ -1,16 +1,28 @@
+using System.Net;
+
 namespace CineTec.Core.Exceptions
 {
     /// <summary>
-    /// Excepción personalizada para violaciones de reglas de negocio y validaciones de entrada.
+    /// Excepción de negocio personalizada para reglas de negocio y validaciones.
     /// </summary>
     public class BusinessException : Exception
     {
-        public int StatusCode { get; }
+        public HttpStatusCode StatusCode { get; }
+        public object? Details { get; }
 
-        public BusinessException(string message, int statusCode = 400)
+        public BusinessException(
+            string message,
+            HttpStatusCode statusCode = HttpStatusCode.BadRequest,
+            object? details = null)
             : base(message)
         {
             StatusCode = statusCode;
+            Details = details;
+        }
+
+        public BusinessException(string message, int statusCode, object? details = null)
+            : this(message, (HttpStatusCode)statusCode, details)
+        {
         }
     }
 }

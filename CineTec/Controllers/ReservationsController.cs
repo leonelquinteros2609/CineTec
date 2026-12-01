@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
+using CineTec.Core.CustomEntities;
 using CineTec.Core.DTOs;
 using CineTec.Core.Enums;
 using CineTec.Api.Responses;
@@ -63,11 +64,11 @@ namespace CineTec.Api.Controllers
         /// <response code="409">Una o más butacas seleccionadas ya están ocupadas (RN-09).</response>
         [HttpPost]
         [ProducesResponseType(typeof(ApiResponse<ReservaCreadaDto>), StatusCodes.Status201Created)]
-        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
-        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> Create(
             [FromBody] CrearReservaDto dto)
         {
@@ -76,7 +77,7 @@ namespace CineTec.Api.Controllers
 
             var reserva = await _reservaService.CrearReservaAsync(usuarioId, dto);
             return StatusCode(201,
-                new ApiResponse<ReservaCreadaDto>(reserva, "Reserva creada correctamente."));
+                new ApiResponse<ReservaCreadaDto>(reserva));
         }
 
         /// <summary>
@@ -93,10 +94,10 @@ namespace CineTec.Api.Controllers
         /// <response code="404">La reserva no existe.</response>
         [HttpDelete("{id:int}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Cancel(int id)
         {
             if (!TryGetUsuarioId(out int usuarioId))

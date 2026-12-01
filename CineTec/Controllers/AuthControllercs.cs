@@ -3,6 +3,7 @@ using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using CineTec.Core.CustomEntities;
 using CineTec.Core.DTOs;
 using CineTec.Core.Interfaces;
 using CineTec.Api.Responses;
@@ -40,12 +41,12 @@ namespace CineTec.Api.Controllers
         /// <response code="400">Datos inválidos o el correo electrónico ya se encuentra registrado.</response>
         [HttpPost("register")]
         [ProducesResponseType(typeof(ApiResponse<UsuarioAuthDto>), StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> Register(
             [FromBody] UsuarioDto registerDto)
         {
             var usuario = await _usuarioService.RegisterAsync(registerDto);
-            return Ok(new ApiResponse<UsuarioAuthDto>(usuario, "Usuario registrado exitosamente."));
+            return Ok(new ApiResponse<UsuarioAuthDto>(usuario));
         }
 
         /// <summary>
@@ -59,7 +60,7 @@ namespace CineTec.Api.Controllers
         /// <response code="401">Credenciales inválidas.</response>
         [HttpPost("login")]
         [ProducesResponseType(typeof(ApiResponse<AuthResponseDto>), StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> Login(
             [FromBody] LoginDto loginDto)
         {
@@ -72,7 +73,7 @@ namespace CineTec.Api.Controllers
                 Usuario = usuario
             };
 
-            return Ok(new ApiResponse<AuthResponseDto>(response, "Inicio de sesión exitoso."));
+            return Ok(new ApiResponse<AuthResponseDto>(response));
         }
 
         private string GenerateToken(UsuarioAuthDto usuario)

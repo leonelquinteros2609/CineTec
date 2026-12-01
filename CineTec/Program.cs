@@ -123,20 +123,9 @@ namespace CineTec.Api
             #endregion
 
             // Add services to the container.
-            builder.Services.AddControllers(options =>
+            builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
             {
-                options.Filters.Add<GlobalExceptionFilter>();
-            }).ConfigureApiBehaviorOptions(options =>
-            {
-                options.InvalidModelStateResponseFactory = context =>
-                {
-                    var errors = string.Join(" ", context.ModelState.Values
-                        .SelectMany(v => v.Errors)
-                        .Select(e => e.ErrorMessage));
-
-                    return new BadRequestObjectResult(ApiResponse<object>.Fail(
-                        string.IsNullOrWhiteSpace(errors) ? "Datos de entrada inválidos." : errors));
-                };
+                options.SuppressModelStateInvalidFilter = true;
             });
 
             // OpenAPI y Swagger (Swashbuckle)
@@ -179,6 +168,8 @@ namespace CineTec.Api
             });
 
             var app = builder.Build();
+
+            app.UseMiddleware<ExceptionHandlingMiddleware>();
 
             // Configure the HTTP request pipeline.
             // Swagger y OpenAPI disponibles en desarrollo y despliegue (Azure)

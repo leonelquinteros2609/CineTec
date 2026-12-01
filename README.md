@@ -55,8 +55,8 @@ Cliente HTTP (Swagger UI / Postman)
 │ CineTec.Api (carpeta CineTec/)                                          │
 │  • Controllers: AuthController, MoviesController, ShowtimesController,  │
 │                 ReservationsController                                  │
-│  • Filters:     GlobalExceptionFilter (captura BusinessException)       │
-│  • Responses:   ApiResponse<T> (éxito y error JSON estandarizado)       │
+│  • Filters:     ExceptionHandlingMiddleware (BusinessException/ErrorResponse)│
+│  • Responses:   ApiResponse<T>                                          │
 │  • Program.cs:  JWT Bearer, DI, FluentValidation, OpenAPI/SwaggerUI     │
 └───────────────────────────────┬─────────────────────────────────────────┘
                                 │ depende de interfaces y servicios

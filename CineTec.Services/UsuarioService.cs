@@ -5,6 +5,7 @@ using CineTec.Core.Exceptions;
 using CineTec.Core.Interfaces;
 using CineTec.Services.Validators;
 using FluentValidation;
+using System.Net;
 
 namespace CineTec.Services
 {
@@ -41,7 +42,7 @@ namespace CineTec.Services
 
             if (existe != null)
             {
-                throw new BusinessException("El correo electrónico ya se encuentra registrado.", 400);
+                throw new BusinessException("El correo electrónico ya se encuentra registrado.", HttpStatusCode.BadRequest);
             }
 
             var rol = string.IsNullOrWhiteSpace(dto.Rol) ? "Cliente" : dto.Rol.Trim();
@@ -77,7 +78,7 @@ namespace CineTec.Services
             if (usuario == null ||
                 !_passwordService.Check(usuario.PasswordHash, dto.Password))
             {
-                throw new BusinessException("Credenciales inválidas.", 401);
+                throw new BusinessException("Credenciales inválidas.", HttpStatusCode.Unauthorized);
             }
 
             // Migra contraseñas semilla en texto plano a PBKDF2 en el primer inicio de sesión

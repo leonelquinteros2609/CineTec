@@ -3,6 +3,7 @@ using CineTec.Core.Exceptions;
 using CineTec.Core.Interfaces;
 using CineTec.Core.QueryFilters;
 using System.Collections.Generic;
+using System.Net;
 using System.Threading.Tasks;
 
 namespace CineTec.Services
@@ -26,7 +27,7 @@ namespace CineTec.Services
             var mapa = await _unitOfWork.FuncionRepository.GetSeatsByShowtimeIdAsync(id);
             if (mapa == null)
             {
-                throw new BusinessException("Función no disponible o inexistente.", 404);
+                throw new BusinessException("Función no disponible o inexistente.", HttpStatusCode.NotFound);
             }
 
             return mapa;

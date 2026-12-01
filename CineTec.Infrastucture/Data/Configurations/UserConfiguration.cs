@@ -11,8 +11,8 @@ namespace CineTec.Infrastructure.Data.Configurations
     {
         public void Configure(EntityTypeBuilder<Usuario> entity)
         {
+            entity.HasKey(e => e.Id).HasName("PRIMARY");
             entity.ToTable("usuarios");
-            entity.HasKey(e => e.Id);
             entity.Property(e => e.Nombre).HasMaxLength(100).IsRequired();
             entity.Property(e => e.Correo).HasColumnName("email").HasMaxLength(255).IsRequired();
             entity.Property(e => e.PasswordHash).HasColumnName("password_hash").HasMaxLength(255).IsRequired();

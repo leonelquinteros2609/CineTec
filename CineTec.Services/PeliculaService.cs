@@ -7,6 +7,7 @@ using CineTec.Core.QueryFilters;
 using CineTec.Services.Validators;
 using FluentValidation;
 using System.Collections.Generic;
+using System.Net;
 using System.Threading.Tasks;
 
 namespace CineTec.Services
@@ -36,7 +37,7 @@ namespace CineTec.Services
         public async Task<PeliculaDto> GetByIdAsync(int id)
         {
             var pelicula = await _unitOfWork.PeliculaRepository.GetById(id)
-                ?? throw new BusinessException("Película no encontrada.", 404);
+                ?? throw new BusinessException("Película no encontrada.", HttpStatusCode.NotFound);
 
             return _mapper.Map<PeliculaDto>(pelicula);
         }
@@ -63,7 +64,7 @@ namespace CineTec.Services
             await _validator.EnsureValidAsync(dto);
 
             var pelicula = await _unitOfWork.PeliculaRepository.GetById(id)
-                ?? throw new BusinessException("Película no encontrada.", 404);
+                ?? throw new BusinessException("Película no encontrada.", HttpStatusCode.NotFound);
 
             pelicula.Titulo = dto.Titulo.Trim();
             pelicula.Sinopsis = dto.Sinopsis?.Trim();
@@ -80,7 +81,7 @@ namespace CineTec.Services
         public async Task DeleteAsync(int id)
         {
             var pelicula = await _unitOfWork.PeliculaRepository.GetById(id)
-                ?? throw new BusinessException("Película no encontrada.", 404);
+                ?? throw new BusinessException("Película no encontrada.", HttpStatusCode.NotFound);
 
             // RN-14: Una película no se elimina físicamente: se da de baja cambiando su estado a «Inactiva».
             pelicula.Estado = "Inactiva";

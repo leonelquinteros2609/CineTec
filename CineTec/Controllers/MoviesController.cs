@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using CineTec.Core.CustomEntities;
 using CineTec.Core.DTOs;
 using CineTec.Core.Enums;
 using CineTec.Core.Interfaces;
@@ -49,7 +50,7 @@ namespace CineTec.Api.Controllers
         /// <response code="404">La película no existe.</response>
         [HttpGet("{id:int}")]
         [ProducesResponseType(typeof(ApiResponse<PeliculaDto>), StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetMovieById(int id)
         {
             var pelicula = await _peliculaService.GetByIdAsync(id);
@@ -70,13 +71,13 @@ namespace CineTec.Api.Controllers
         [Authorize(Roles = nameof(RoleType.Administrador))]
         [HttpPost]
         [ProducesResponseType(typeof(ApiResponse<PeliculaDto>), StatusCodes.Status201Created)]
-        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> CreateMovie([FromBody] CrearPeliculaDto dto)
         {
             var nuevaPelicula = await _peliculaService.CreateAsync(dto);
-            return StatusCode(201, new ApiResponse<PeliculaDto>(nuevaPelicula, "Película creada correctamente."));
+            return StatusCode(201, new ApiResponse<PeliculaDto>(nuevaPelicula));
         }
 
         /// <summary>
@@ -92,14 +93,14 @@ namespace CineTec.Api.Controllers
         [Authorize(Roles = nameof(RoleType.Administrador))]
         [HttpPut("{id:int}")]
         [ProducesResponseType(typeof(ApiResponse<PeliculaDto>), StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> UpdateMovie(int id, [FromBody] CrearPeliculaDto dto)
         {
             var peliculaActualizada = await _peliculaService.UpdateAsync(id, dto);
-            return Ok(new ApiResponse<PeliculaDto>(peliculaActualizada, "Película actualizada correctamente."));
+            return Ok(new ApiResponse<PeliculaDto>(peliculaActualizada));
         }
 
         /// <summary>
@@ -118,7 +119,7 @@ namespace CineTec.Api.Controllers
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> DeleteMovie(int id)
         {
             await _peliculaService.DeleteAsync(id);

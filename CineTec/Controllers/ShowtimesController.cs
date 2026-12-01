@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using CineTec.Core.CustomEntities;
 using CineTec.Core.DTOs;
 using CineTec.Core.Interfaces;
 using CineTec.Core.QueryFilters;
@@ -51,7 +52,7 @@ namespace CineTec.Api.Controllers
         /// <response code="404">La función no existe o no está activa (RN-07).</response>
         [HttpGet("{id:int}/seats")]
         [ProducesResponseType(typeof(ApiResponse<MapaButacasDto>), StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetSeats(int id)
         {
             var seatsMap = await _funcionService.GetSeatsByShowtimeIdAsync(id);
