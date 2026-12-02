@@ -1,13 +1,12 @@
-using CineTec.Core.DTOs;
-using CineTec.Core.Entities;
+﻿using CineTec.Core.DTOs;
 using System.Threading.Tasks;
 
 namespace CineTec.Core.Interfaces
 {
     public interface IUsuarioService
     {
-        Task<AuthResponseDto> RegisterAsync(UsuarioDto dto);
-        Task<AuthResponseDto> LoginAsync(LoginDto dto);
-        Task<Usuario?> GetUserByIdAsync(int id);
+        Task<UsuarioAuthDto> RegisterAsync(UsuarioDto dto);
+
+        Task<UsuarioAuthDto> LoginAsync(LoginDto dto);
     }
 }

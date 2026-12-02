@@ -1,9 +1,7 @@
-using System;
-using System.Collections.Generic;
+﻿
 using System.Data;
 using System.Data.Common;
 using System.Threading;
-using System.Threading.Tasks;
 using Dapper;
 using CineTec.Core.Interfaces;
 
@@ -13,39 +11,77 @@ namespace CineTec.Infrastructure.Data
     {
         private readonly IDbConnectionFactory _connFactory;
 
-        private static readonly AsyncLocal<(IDbConnection? Conn, IDbTransaction? Tx)> _ambient = new();
+        private IDbConnection? _ambientConnection;
+        private IDbTransaction? _ambientTransaction;
 
         public DapperContext(IDbConnectionFactory connFactory)
         {
             _connFactory = connFactory;
         }
 
-        // UnitOfWork llamará a esto al iniciar transacción
-        public void SetAmbientConnection(IDbConnection conn, IDbTransaction? tx)
+        public void SetAmbientConnection(
+    IDbConnection conn,
+    IDbTransaction? tx)
         {
-            _ambient.Value = (conn, tx);
+            _ambientConnection = conn;
+            _ambientTransaction = tx;
         }
 
-        // UnitOfWork llamará a esto al finalizar o hacer rollback
         public void ClearAmbientConnection()
         {
-            _ambient.Value = (null, null);
+            _ambientConnection = null;
+            _ambientTransaction = null;
         }
 
-        private (IDbConnection conn, IDbTransaction? tx, bool ownsConnection) GetConnAndTx()
+           private (IDbConnection conn, IDbTransaction? tx, bool owns)
+    GetConnAndTx()
         {
-            var ambient = _ambient.Value;
-            if (ambient.Conn != null)
-                return (ambient.Conn, ambient.Tx, false);
+            if (_ambientConnection != null)
+            {
+                return (
+                    _ambientConnection,
+                    _ambientTransaction,
+                    false
+                );
+            }
 
-            var conn = _connFactory.CreateConnection();
-            return (conn, null, true);
+            return (
+                _connFactory.CreateConnection(),
+                null,
+                true
+            );
         }
 
         private async Task OpenIfNeededAsync(IDbConnection conn)
         {
-            if (conn is DbConnection dbConn && dbConn.State == ConnectionState.Closed)
-                await dbConn.OpenAsync();
+            if (conn is DbConnection dbConn)
+            {
+                if (dbConn.State == ConnectionState.Closed)
+                    await dbConn.OpenAsync();
+            }
+            else if (conn.State == ConnectionState.Closed)
+            {
+                conn.Open();
+            }
+        }
+
+        private async Task ReleaseConnectionAsync(
+            IDbConnection conn, bool owns)
+        {
+            if (!owns)
+                return;
+
+            if (conn is DbConnection dbConn)
+            {
+                if (dbConn.State != ConnectionState.Closed)
+                    await dbConn.CloseAsync();
+            }
+            else if (conn.State != ConnectionState.Closed)
+            {
+                conn.Close();
+            }
+
+            conn.Dispose();
         }
 
         public async Task<IEnumerable<T>> QueryAsync<T>(
@@ -54,23 +90,18 @@ namespace CineTec.Infrastructure.Data
             CommandType commandType = CommandType.Text)
         {
             var (conn, tx, owns) = GetConnAndTx();
+
             try
             {
                 await OpenIfNeededAsync(conn);
-                return await conn.QueryAsync<T>(new CommandDefinition(sql, param, tx, commandType: commandType));
-            }
-            catch (Exception ex)
-            {
-                throw new Exception(ex.Message);
+
+                return await conn.QueryAsync<T>(
+                    new CommandDefinition(sql, param, tx,
+                        commandType: commandType));
             }
             finally
             {
-                if (owns)
-                {
-                    if (conn is DbConnection dbConn && dbConn.State != ConnectionState.Closed)
-                        await dbConn.CloseAsync();
-                    conn.Dispose();
-                }
+                await ReleaseConnectionAsync(conn, owns);
             }
         }
 
@@ -80,23 +111,18 @@ namespace CineTec.Infrastructure.Data
             CommandType commandType = CommandType.Text)
         {
             var (conn, tx, owns) = GetConnAndTx();
+
             try
             {
                 await OpenIfNeededAsync(conn);
-                return await conn.QueryFirstOrDefaultAsync<T>(new CommandDefinition(sql, param, tx, commandType: commandType));
-            }
-            catch (Exception ex)
-            {
-                throw new Exception(ex.Message);
+
+                return await conn.QueryFirstOrDefaultAsync<T>(
+                    new CommandDefinition(sql, param, tx,
+                        commandType: commandType));
             }
             finally
             {
-                if (owns)
-                {
-                    if (conn is DbConnection dbConn && dbConn.State != ConnectionState.Closed)
-                        await dbConn.CloseAsync();
-                    conn.Dispose();
-                }
+                await ReleaseConnectionAsync(conn, owns);
             }
         }
 
@@ -106,23 +132,18 @@ namespace CineTec.Infrastructure.Data
             CommandType commandType = CommandType.Text)
         {
             var (conn, tx, owns) = GetConnAndTx();
+
             try
             {
                 await OpenIfNeededAsync(conn);
-                return await conn.ExecuteAsync(new CommandDefinition(sql, param, tx, commandType: commandType));
-            }
-            catch (Exception ex)
-            {
-                throw new Exception(ex.Message);
+
+                return await conn.ExecuteAsync(
+                    new CommandDefinition(sql, param, tx,
+                        commandType: commandType));
             }
             finally
             {
-                if (owns)
-                {
-                    if (conn is DbConnection dbConn && dbConn.State != ConnectionState.Closed)
-                        await dbConn.CloseAsync();
-                    conn.Dispose();
-                }
+                await ReleaseConnectionAsync(conn, owns);
             }
         }
 
@@ -132,25 +153,20 @@ namespace CineTec.Infrastructure.Data
             CommandType commandType = CommandType.Text)
         {
             var (conn, tx, owns) = GetConnAndTx();
+
             try
             {
                 await OpenIfNeededAsync(conn);
-                var res = await conn.ExecuteScalarAsync(new CommandDefinition(sql, param, tx, commandType: commandType));
-                if (res == null || res == DBNull.Value) return default!;
-                return (T)Convert.ChangeType(res, typeof(T));
-            }
-            catch (Exception ex)
-            {
-                throw new Exception(ex.Message);
+
+                var result = await conn.ExecuteScalarAsync<T>(
+                    new CommandDefinition(sql, param, tx,
+                        commandType: commandType));
+
+                return result!;
             }
             finally
             {
-                if (owns)
-                {
-                    if (conn is DbConnection dbConn && dbConn.State != ConnectionState.Closed)
-                        await dbConn.CloseAsync();
-                    conn.Dispose();
-                }
+                await ReleaseConnectionAsync(conn, owns);
             }
         }
     }

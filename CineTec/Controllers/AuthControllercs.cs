@@ -1,74 +1,120 @@
-using System.Linq;
-using System.Threading.Tasks;
-using Microsoft.AspNetCore.Mvc;
-using CineTec.Api.Response;
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+using CineTec.Core.CustomEntities;
 using CineTec.Core.DTOs;
-using CineTec.Core.Exceptions;
 using CineTec.Core.Interfaces;
-using CineTec.Services.Validators;
+using CineTec.Api.Responses;
 
 namespace CineTec.Api.Controllers
 {
+    /// <summary>
+    /// Endpoints de autenticación y registro de usuarios (CU-01 y CU-02).
+    /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    [Produces("application/json")]
     public class AuthController : ControllerBase
     {
-        private readonly IAuthService _authService;
-        private readonly UsuarioDtoValidator _registerValidator;
-        private readonly LoginDtoValidator _loginValidator;
+        private readonly IUsuarioService _usuarioService;
+        private readonly IConfiguration _configuration;
 
         public AuthController(
-            IAuthService authService,
-            UsuarioDtoValidator registerValidator,
-            LoginDtoValidator loginValidator)
+            IUsuarioService usuarioService,
+            IConfiguration configuration)
         {
-            _authService = authService;
-            _registerValidator = registerValidator;
-            _loginValidator = loginValidator;
+            _usuarioService = usuarioService;
+            _configuration = configuration;
         }
 
-        // CU-01: Registrarse
+        /// <summary>
+        /// CU-01: Registra un nuevo usuario en el sistema (rol «Cliente» por defecto).
+        /// </summary>
+        /// <remarks>
+        /// Verifica que el correo electrónico no esté previamente registrado (RN-01).
+        /// Si no se especifica rol (o es nulo/vacío), asigna automáticamente «Cliente» (RN-02).
+        /// </remarks>
+        /// <param name="registerDto">Datos del usuario a registrar.</param>
+        /// <response code="200">Usuario registrado correctamente.</response>
+        /// <response code="400">Datos inválidos o el correo electrónico ya se encuentra registrado.</response>
         [HttpPost("register")]
-        public async Task<IActionResult> Register([FromBody] UsuarioDto? registerDto)
+        [ProducesResponseType(typeof(ApiResponse<UsuarioAuthDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> Register(
+            [FromBody] UsuarioDto registerDto)
         {
-            if (registerDto == null)
-            {
-                throw new BusinessException("Los datos de registro son obligatorios.", System.Net.HttpStatusCode.BadRequest);
-            }
-
-            var validationResult = await _registerValidator.ValidateAsync(registerDto);
-            if (!validationResult.IsValid)
-            {
-                throw new BusinessException(
-                    "Error de validación en los datos de registro",
-                    System.Net.HttpStatusCode.BadRequest,
-                    validationResult.Errors.Select(e => new { field = e.PropertyName, error = e.ErrorMessage }));
-            }
-
-            var result = await _authService.RegisterAsync(registerDto);
-            return Ok(new ApiResponse<AuthResponseDto>(result));
+            var usuario = await _usuarioService.RegisterAsync(registerDto);
+            return Ok(new ApiResponse<UsuarioAuthDto>(usuario));
         }
 
-        // CU-01: Iniciar Sesión
+        /// <summary>
+        /// CU-02: Inicia sesión con correo y contraseña y emite un token JWT.
+        /// </summary>
+        /// <remarks>
+        /// Valida las credenciales contra la base de datos (RN-03) utilizando PBKDF2 y genera un token Bearer válido por 2 horas.
+        /// </remarks>
+        /// <param name="loginDto">Credenciales de acceso.</param>
+        /// <response code="200">Inicio de sesión exitoso; devuelve token JWT y datos del usuario.</response>
+        /// <response code="401">Credenciales inválidas.</response>
         [HttpPost("login")]
-        public async Task<IActionResult> Login([FromBody] LoginDto? loginDto)
+        [ProducesResponseType(typeof(ApiResponse<AuthResponseDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> Login(
+            [FromBody] LoginDto loginDto)
         {
-            if (loginDto == null)
-            {
-                throw new BusinessException("Las credenciales son obligatorias.", System.Net.HttpStatusCode.BadRequest);
-            }
+            var usuario = await _usuarioService.LoginAsync(loginDto);
+            string token = GenerateToken(usuario);
 
-            var validationResult = await _loginValidator.ValidateAsync(loginDto);
-            if (!validationResult.IsValid)
+            var response = new AuthResponseDto
             {
-                throw new BusinessException(
-                    "Error de validación en las credenciales",
-                    System.Net.HttpStatusCode.BadRequest,
-                    validationResult.Errors.Select(e => new { field = e.PropertyName, error = e.ErrorMessage }));
-            }
+                Token = token,
+                Usuario = usuario
+            };
 
-            var result = await _authService.LoginAsync(loginDto);
-            return Ok(new ApiResponse<AuthResponseDto>(result));
+            return Ok(new ApiResponse<AuthResponseDto>(response));
+        }
+
+        private string GenerateToken(UsuarioAuthDto usuario)
+        {
+            var secretKey =
+                _configuration["Authentication:SecretKey"]
+                ?? throw new InvalidOperationException(
+                    "No está configurada la clave JWT.");
+
+            var issuer = _configuration["Authentication:Issuer"];
+            var audience = _configuration["Authentication:Audience"];
+
+            var key = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(secretKey));
+
+            var credentials = new SigningCredentials(
+                key, SecurityAlgorithms.HmacSha256);
+
+            var claims = new[]
+            {
+                new Claim(
+                    ClaimTypes.NameIdentifier,
+                    usuario.Id.ToString()),
+
+                new Claim(ClaimTypes.Name, usuario.Nombre),
+
+                new Claim(ClaimTypes.Email, usuario.Correo),
+
+                new Claim(ClaimTypes.Role, usuario.Rol)
+            };
+
+            var jwt = new JwtSecurityToken(
+                issuer: issuer,
+                audience: audience,
+                claims: claims,
+                notBefore: DateTime.UtcNow,
+                expires: DateTime.UtcNow.AddHours(2),
+                signingCredentials: credentials
+            );
+
+            return new JwtSecurityTokenHandler().WriteToken(jwt);
         }
     }
 }

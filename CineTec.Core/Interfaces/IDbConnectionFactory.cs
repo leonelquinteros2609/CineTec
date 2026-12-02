@@ -1,3 +1,8 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Text;
+
+
 using System.Data;
 
 namespace CineTec.Core.Interfaces
@@ -7,3 +12,4 @@ namespace CineTec.Core.Interfaces
         IDbConnection CreateConnection();
     }
 }
+

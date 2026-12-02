@@ -1,18 +1,24 @@
-using FluentValidation;
 using CineTec.Core.DTOs;
+using FluentValidation;
 
 namespace CineTec.Services.Validators
 {
+    /// <summary>
+    /// Validador FluentValidation para credenciales de inicio de sesión (CU-02).
+    /// </summary>
     public class LoginDtoValidator : AbstractValidator<LoginDto>
     {
         public LoginDtoValidator()
         {
-            RuleFor(x => x)
-                .Must(x => !string.IsNullOrWhiteSpace(x.Email) || !string.IsNullOrWhiteSpace(x.Correo))
-                .WithMessage("El correo electrónico es obligatorio.");
+            RuleFor(x => x.Correo)
+                .NotEmpty()
+                .WithMessage("El correo es obligatorio.")
+                .EmailAddress()
+                .WithMessage("El correo electrónico no tiene un formato válido.");
 
             RuleFor(x => x.Password)
-                .NotEmpty().WithMessage("La contraseña es obligatoria.");
+                .NotEmpty()
+                .WithMessage("La contraseña es obligatoria.");
         }
     }
 }

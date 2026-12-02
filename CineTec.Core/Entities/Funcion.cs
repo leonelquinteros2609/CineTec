@@ -1,28 +1,24 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
-namespace CineTec.Core.Entities
+namespace CineTec.Core.Entities;
+
+public partial class Funcion : BaseEntity
 {
-    public class Funcion : BaseEntity
-    {
-        public int PeliculaId { get; set; }
 
-        public int SalaId { get; set; }
+    public int PeliculaId { get; set; }
 
-        public DateTime FechaHoraInicio { get; set; }
+    public int SalaId { get; set; }
 
-        public DateTime FechaHoraFin { get; set; }
+    public DateTime FechaHoraInicio { get; set; }
 
-        public decimal PrecioBase { get; set; }
+    public DateTime FechaHoraFin { get; set; }
 
-        public string Estado { get; set; } = "Activa";
+    public decimal PrecioBase { get; set; }
 
-        public virtual Pelicula Pelicula { get; set; } = null!;
+    public string Estado { get; set; } = null!;
 
-        public virtual Sala Sala { get; set; } = null!;
+    public virtual Pelicula Pelicula { get; set; } = null!;
 
-        public virtual ICollection<Compra> Compras { get; set; } = new List<Compra>();
-
-        public virtual ICollection<Entrada> Entradas { get; set; } = new List<Entrada>();
-    }
+    public virtual Sala Sala { get; set; } = null!;
 }

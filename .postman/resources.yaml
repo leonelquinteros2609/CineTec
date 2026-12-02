@@ -1,0 +1,7 @@
+# Use this workspace to collaborate
+workspace:
+  id: 2c9c7ca9-aa7f-43fc-8c3e-0ca5160fc9a3
+
+localResources:
+  specs:
+    - ../CineTec/obj/Debug/net10.0/EndpointInfo/CineTec.Api.json

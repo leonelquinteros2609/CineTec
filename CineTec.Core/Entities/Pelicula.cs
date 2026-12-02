@@ -1,28 +1,23 @@
+﻿using System;
 using System.Collections.Generic;
+using static System.Runtime.InteropServices.JavaScript.JSType;
 
-namespace CineTec.Core.Entities
+namespace CineTec.Core.Entities;
+
+public partial class Pelicula : BaseEntity
 {
-    public class Pelicula : BaseEntity
-    {
-        public string Titulo { get; set; } = null!;
 
-        public string? Sinopsis { get; set; }
+    public string Titulo { get; set; } = null!;
 
-        public int DuracionMin { get; set; }
+    public string? Sinopsis { get; set; }
 
-        // Compatible con código previo
-        public int DuracionMinutos
-        {
-            get => DuracionMin;
-            set => DuracionMin = value;
-        }
+    public int DuracionMinutos { get; set; }
 
-        public string Clasificacion { get; set; } = null!;
+    public string Clasificacion { get; set; } = null!;
 
-        public string Genero { get; set; } = null!;
+    public string Genero { get; set; } = null!;
 
-        public string Estado { get; set; } = "Activa";
+    public string Estado { get; set; } = null!;
 
-        public virtual ICollection<Funcion> Funciones { get; set; } = new List<Funcion>();
-    }
+    public virtual ICollection<Funcion> Funciones { get; set; } = new List<Funcion>();
 }

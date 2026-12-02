@@ -1,8 +1,10 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using CineTec.Core.DTOs;
 using CineTec.Core.Entities;
 using CineTec.Core.Interfaces;
+using CineTec.Core.QueryFilters;
 using CineTec.Infrastructure.Data;
+using Dapper;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,51 +14,60 @@ namespace CineTec.Infrastructure.Repositories
 {
     public class FuncionRepository : BaseRepository<Funcion>, IFuncionRepository
     {
-        private readonly IDapperContext _dapper;
-
-        public FuncionRepository(CineTecContext context, IDapperContext dapper) : base(context)
+        public FuncionRepository(CineTecContext cineTecContext)
+            : base(cineTecContext)
         {
-            _dapper = dapper;
         }
 
-        public async Task<IEnumerable<FuncionDto>> GetActiveShowtimesAsync(string? fecha)
+        public async Task<IEnumerable<FuncionDto>> GetActiveShowtimesAsync(FuncionQueryFilter? filter = null)
         {
-            var now = DateTime.Now;
-            var query = _entities
+            var query = _context.Funciones
                 .Include(f => f.Pelicula)
                 .Include(f => f.Sala)
-                .Where(f => f.Estado == "Activa" && f.FechaHoraInicio > now);
+                .Where(f => f.Estado == "Activa");
 
-            if (!string.IsNullOrEmpty(fecha) && DateTime.TryParse(fecha, out var fechaFiltro))
+            if (!string.IsNullOrEmpty(filter?.Fecha) && DateTime.TryParse(filter.Fecha, out var fechaFiltro))
             {
                 query = query.Where(f => f.FechaHoraInicio.Date == fechaFiltro.Date);
             }
+            else
+            {
+                query = query.Where(f => f.FechaHoraInicio >= DateTime.Now);
+            }
 
-            var funciones = await query
-                .OrderBy(f => f.FechaHoraInicio)
-                .Select(f => new FuncionDto
-                {
-                    FuncionId = f.Id,
-                    PeliculaId = f.PeliculaId,
-                    PeliculaTitulo = f.Pelicula.Titulo,
-                    Clasificacion = f.Pelicula.Clasificacion,
-                    SalaId = f.SalaId,
-                    SalaNombre = f.Sala.Nombre,
-                    FechaHoraInicio = f.FechaHoraInicio,
-                    FechaHoraFin = f.FechaHoraFin,
-                    PrecioBase = f.PrecioBase,
-                    Estado = f.Estado
-                }).ToListAsync();
+            if (filter?.PeliculaId.HasValue == true)
+            {
+                query = query.Where(f => f.PeliculaId == filter.PeliculaId.Value);
+            }
+
+            if (filter?.SalaId.HasValue == true)
+            {
+                query = query.Where(f => f.SalaId == filter.SalaId.Value);
+            }
+
+            var funciones = await query.Select(f => new FuncionDto
+            {
+                FuncionId = f.Id,
+                PeliculaId = f.PeliculaId,
+                PeliculaTitulo = f.Pelicula.Titulo,
+                Clasificacion = f.Pelicula.Clasificacion,
+                SalaId = f.SalaId,
+                SalaNombre = f.Sala.Nombre,
+                FechaHoraInicio = f.FechaHoraInicio,
+                FechaHoraFin = f.FechaHoraFin,
+                PrecioBase = f.PrecioBase,
+                Estado = f.Estado
+            }).ToListAsync();
 
             return funciones;
         }
 
         public async Task<object?> GetSeatsByShowtimeIdAsync(int id)
         {
-            var funcion = await _entities
+            var funcion = await _context.Funciones
                 .Include(f => f.Pelicula)
                 .Include(f => f.Sala)
-                    .ThenInclude(s => s.Butacas)
+                .ThenInclude(s => s.Butacas)
                 .FirstOrDefaultAsync(f => f.Id == id && f.Estado == "Activa");
 
             if (funcion == null)
@@ -64,43 +75,36 @@ namespace CineTec.Infrastructure.Repositories
                 return null;
             }
 
-            var now = DateTime.Now;
+            var ocupadasIds = new HashSet<int>();
+            try
+            {
+                const string sqlOcupadas = @"
+                    SELECT DISTINCT e.butaca_id
+                    FROM entradas e
+                    INNER JOIN compras c ON c.id = e.compra_id
+                    WHERE e.funcion_id = @FuncionId
+                      AND e.estado IN ('Reservada', 'Pagada', 'Usada')
+                      AND (c.estado = 'Pagada' OR (c.estado = 'Pendiente' AND (c.fecha_expiracion IS NULL OR c.fecha_expiracion > NOW())));";
 
-            var entradasActivas = await _context.Entradas
-                .Include(e => e.Compra)
-                .Where(e => e.FuncionId == id &&
-                            ((e.Compra.Estado == "Pagada" && e.Estado != "Cancelada") ||
-                             (e.Compra.Estado == "Pendiente" && e.Compra.FechaExpiracion > now && e.Estado != "Cancelada")))
-                .ToListAsync();
+                var conn = _context.Database.GetDbConnection();
+                var ocupadas = await conn.QueryAsync<int>(sqlOcupadas, new { FuncionId = id });
+                ocupadasIds = new HashSet<int>(ocupadas);
+            }
+            catch
+            {
+                // En caso de que no existan reservas aún, todas se reportan como libre
+            }
 
-            var butacasEstado = funcion.Sala.Butacas
+            var butacas = funcion.Sala.Butacas
                 .OrderBy(b => b.Fila)
                 .ThenBy(b => b.Columna)
-                .Select(b =>
+                .Select(b => new ButacaEstadoDto
                 {
-                    var entrada = entradasActivas.FirstOrDefault(e => e.ButacaId == b.Id);
-                    string estado = "libre";
-
-                    if (entrada != null)
-                    {
-                        if (entrada.Compra.Estado == "Pagada")
-                        {
-                            estado = "ocupada";
-                        }
-                        else if (entrada.Compra.Estado == "Pendiente")
-                        {
-                            estado = "reservada";
-                        }
-                    }
-
-                    return new ButacaEstadoDto
-                    {
-                        Id = b.Id,
-                        Codigo = b.Codigo,
-                        Fila = b.Fila,
-                        Columna = b.Columna,
-                        Estado = estado
-                    };
+                    Id = b.Id,
+                    Codigo = b.Codigo,
+                    Fila = b.Fila,
+                    Columna = b.Columna,
+                    Estado = ocupadasIds.Contains(b.Id) ? "ocupada" : "libre"
                 }).ToList();
 
             var resultado = new MapaButacasDto
@@ -110,16 +114,10 @@ namespace CineTec.Infrastructure.Repositories
                 Sala = funcion.Sala.Nombre,
                 Filas = funcion.Sala.Filas,
                 Columnas = funcion.Sala.Columnas,
-                Butacas = butacasEstado
+                Butacas = butacas
             };
 
             return resultado;
-        }
-
-        public async Task<IEnumerable<Funcion>> GetAllFuncionesDapperAsync(int limit = 10)
-        {
-            var sql = "SELECT id, pelicula_id, sala_id, fecha_hora_inicio, fecha_hora_fin, precio_base, estado FROM funciones ORDER BY fecha_hora_inicio ASC LIMIT @Limit;";
-            return await _dapper.QueryAsync<Funcion>(sql, new { Limit = limit });
         }
     }
 }

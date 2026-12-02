@@ -1,3 +1,8 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Text;
+
+
 namespace CineTec.Core.Entities
 {
     public abstract class BaseEntity
@@ -5,3 +10,4 @@ namespace CineTec.Core.Entities
         public int Id { get; set; }
     }
 }
+

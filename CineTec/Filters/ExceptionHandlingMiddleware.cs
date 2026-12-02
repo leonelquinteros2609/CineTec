@@ -1,13 +1,8 @@
-using System;
-using System.Linq;
-using System.Net;
-using System.Text.Json;
-using System.Threading.Tasks;
-using FluentValidation;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Logging;
 using CineTec.Core.CustomEntities;
 using CineTec.Core.Exceptions;
+using FluentValidation;
+using System.Net;
+using System.Text.Json;
 
 namespace CineTec.Api.Filters
 {
@@ -53,11 +48,6 @@ namespace CineTec.Api.Filters
                     code = HttpStatusCode.BadRequest;
                     message = "Errores de validación en los datos enviados.";
                     errors = valEx.Errors.Select(e => new { Field = e.PropertyName, Error = e.ErrorMessage });
-                    break;
-
-                case UnauthorizedAccessException:
-                    code = HttpStatusCode.Unauthorized;
-                    message = "Acceso no autorizado.";
                     break;
             }
 

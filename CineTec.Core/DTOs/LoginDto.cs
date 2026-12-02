@@ -1,11 +1,14 @@
-namespace CineTec.Core.DTOs
+﻿namespace CineTec.Core.DTOs
 {
+    /// <summary>
+    /// Credenciales para inicio de sesión (CU-02).
+    /// </summary>
     public class LoginDto
     {
-        public string? Email { get; set; }
-        public string? Correo { get; set; }
-        public string Password { get; set; } = null!;
+        /// <summary>Correo electrónico registrado.</summary>
+        public string Correo { get; set; } = null!;
 
-        public string GetEmail() => !string.IsNullOrWhiteSpace(Email) ? Email : (Correo ?? string.Empty);
+        /// <summary>Contraseña del usuario.</summary>
+        public string Password { get; set; } = null!;
     }
 }

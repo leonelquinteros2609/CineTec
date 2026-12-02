@@ -1,15 +1,22 @@
-using System.Collections.Generic;
-using System.Threading.Tasks;
-using Microsoft.AspNetCore.Mvc;
-using CineTec.Api.Response;
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using CineTec.Core.CustomEntities;
 using CineTec.Core.DTOs;
+using CineTec.Core.Enums;
 using CineTec.Core.Interfaces;
 using CineTec.Core.QueryFilters;
+using CineTec.Api.Responses;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace CineTec.Api.Controllers
 {
+    /// <summary>
+    /// Endpoints de cartelera pública y administración de películas (CU-03 y CU-09).
+    /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    [Produces("application/json")]
     public class MoviesController : ControllerBase
     {
         private readonly IPeliculaService _peliculaService;
@@ -19,26 +26,104 @@ namespace CineTec.Api.Controllers
             _peliculaService = peliculaService;
         }
 
-        // CU-02: Consultar Cartelera (Público / Clientes)
+        /// <summary>
+        /// CU-03: Consulta las películas activas actualmente en cartelera.
+        /// </summary>
+        /// <remarks>
+        /// Endpoint público. Retorna únicamente películas con estado «Activa» (RN-04), con filtros opcionales por título, género o clasificación.
+        /// </remarks>
+        /// <param name="filter">Filtros opcionales de consulta.</param>
+        /// <response code="200">Lista de películas activas en cartelera.</response>
         [HttpGet]
-        public async Task<IActionResult> GetMovies([FromQuery] PeliculaQueryFilters? filters)
+        [ProducesResponseType(typeof(ApiResponse<IEnumerable<PeliculaDto>>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetMovies([FromQuery] PeliculaQueryFilter filter)
         {
-            var peliculas = await _peliculaService.GetAllMoviesAsync(filters);
+            var peliculas = await _peliculaService.GetAllActiveMoviesAsync(filter);
             return Ok(new ApiResponse<IEnumerable<PeliculaDto>>(peliculas));
         }
 
-        [HttpGet("dapper")]
-        public async Task<IActionResult> GetMoviesDapper([FromQuery] int limit = 10)
-        {
-            var peliculas = await _peliculaService.GetAllPeliculasDapperAsync(limit);
-            return Ok(new ApiResponse<IEnumerable<PeliculaDto>>(peliculas));
-        }
-
-        [HttpGet("{id}")]
+        /// <summary>
+        /// Obtiene el detalle de una película por su identificador.
+        /// </summary>
+        /// <param name="id">Identificador de la película.</param>
+        /// <response code="200">Detalle de la película encontrada.</response>
+        /// <response code="404">La película no existe.</response>
+        [HttpGet("{id:int}")]
+        [ProducesResponseType(typeof(ApiResponse<PeliculaDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetMovieById(int id)
         {
-            var pelicula = await _peliculaService.GetMovieByIdAsync(id);
+            var pelicula = await _peliculaService.GetByIdAsync(id);
             return Ok(new ApiResponse<PeliculaDto>(pelicula));
+        }
+
+        /// <summary>
+        /// CU-09: Registra una nueva película en la cartelera (solo Administrador).
+        /// </summary>
+        /// <remarks>
+        /// Requiere token JWT con rol «Administrador» (RN-13). Se crea con estado inicial «Activa».
+        /// </remarks>
+        /// <param name="dto">Datos de la nueva película.</param>
+        /// <response code="201">Película creada correctamente.</response>
+        /// <response code="400">Faltan datos obligatorios o la duración es menor o igual a 0.</response>
+        /// <response code="401">No autenticado.</response>
+        /// <response code="403">El usuario autenticado no posee el rol «Administrador».</response>
+        [Authorize(Roles = nameof(RoleType.Administrador))]
+        [HttpPost]
+        [ProducesResponseType(typeof(ApiResponse<PeliculaDto>), StatusCodes.Status201Created)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> CreateMovie([FromBody] CrearPeliculaDto dto)
+        {
+            var nuevaPelicula = await _peliculaService.CreateAsync(dto);
+            return StatusCode(201, new ApiResponse<PeliculaDto>(nuevaPelicula));
+        }
+
+        /// <summary>
+        /// CU-09: Actualiza los datos de una película existente (solo Administrador).
+        /// </summary>
+        /// <param name="id">Identificador de la película.</param>
+        /// <param name="dto">Nuevos datos de la película.</param>
+        /// <response code="200">Película actualizada correctamente.</response>
+        /// <response code="400">Faltan datos obligatorios o son inválidos.</response>
+        /// <response code="401">No autenticado.</response>
+        /// <response code="403">El usuario autenticado no posee el rol «Administrador».</response>
+        /// <response code="404">La película no existe.</response>
+        [Authorize(Roles = nameof(RoleType.Administrador))]
+        [HttpPut("{id:int}")]
+        [ProducesResponseType(typeof(ApiResponse<PeliculaDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> UpdateMovie(int id, [FromBody] CrearPeliculaDto dto)
+        {
+            var peliculaActualizada = await _peliculaService.UpdateAsync(id, dto);
+            return Ok(new ApiResponse<PeliculaDto>(peliculaActualizada));
+        }
+
+        /// <summary>
+        /// CU-09: Da de baja lógica una película cambiando su estado a «Inactiva» (solo Administrador).
+        /// </summary>
+        /// <remarks>
+        /// Cumple con RN-14: la película no se elimina físicamente de la base de datos, sino que cambia su estado a «Inactiva» y deja de figurar en CU-03.
+        /// </remarks>
+        /// <param name="id">Identificador de la película.</param>
+        /// <response code="204">Película dada de baja correctamente.</response>
+        /// <response code="401">No autenticado.</response>
+        /// <response code="403">El usuario autenticado no posee el rol «Administrador».</response>
+        /// <response code="404">La película no existe.</response>
+        [Authorize(Roles = nameof(RoleType.Administrador))]
+        [HttpDelete("{id:int}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> DeleteMovie(int id)
+        {
+            await _peliculaService.DeleteAsync(id);
+            return NoContent();
         }
     }
 }

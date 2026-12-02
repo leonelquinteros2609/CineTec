@@ -1,29 +1,29 @@
+using CineTec.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using CineTec.Core.Entities;
 
 namespace CineTec.Infrastructure.Data.Configurations
 {
+    /// <summary>
+    /// Configuración Fluent API para la entidad Funcion (tabla funciones).
+    /// </summary>
     public class FuncionConfiguration : IEntityTypeConfiguration<Funcion>
     {
-        public void Configure(EntityTypeBuilder<Funcion> builder)
+        public void Configure(EntityTypeBuilder<Funcion> entity)
         {
-            builder.ToTable("funciones");
-            builder.HasKey(e => e.Id);
-            builder.Property(e => e.Id).HasColumnName("id");
-            builder.Property(e => e.PeliculaId).HasColumnName("pelicula_id").IsRequired();
-            builder.Property(e => e.SalaId).HasColumnName("sala_id").IsRequired();
-            builder.Property(e => e.FechaHoraInicio).HasColumnName("fecha_hora_inicio").IsRequired();
-            builder.Property(e => e.FechaHoraFin).HasColumnName("fecha_hora_fin").IsRequired();
-            builder.Property(e => e.PrecioBase).HasColumnName("precio_base").HasPrecision(10, 2).IsRequired();
-            builder.Property(e => e.Estado).HasColumnName("estado").HasMaxLength(20).HasDefaultValue("Activa");
+            entity.ToTable("funciones");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.PeliculaId).HasColumnName("pelicula_id");
+            entity.Property(e => e.SalaId).HasColumnName("sala_id");
+            entity.Property(e => e.FechaHoraInicio).HasColumnName("fecha_hora_inicio");
+            entity.Property(e => e.FechaHoraFin).HasColumnName("fecha_hora_fin");
+            entity.Property(e => e.PrecioBase).HasColumnName("precio_base").HasPrecision(10, 2);
+            entity.Property(e => e.Estado).HasMaxLength(20).HasDefaultValue("Activa");
 
-            builder.HasOne(d => d.Pelicula)
-                .WithMany(p => p.Funciones)
+            entity.HasOne(d => d.Pelicula).WithMany(p => p.Funciones)
                 .HasForeignKey(d => d.PeliculaId);
 
-            builder.HasOne(d => d.Sala)
-                .WithMany(p => p.Funciones)
+            entity.HasOne(d => d.Sala).WithMany(p => p.Funciones)
                 .HasForeignKey(d => d.SalaId);
         }
     }

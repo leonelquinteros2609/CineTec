@@ -1,9 +1,8 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using CineTec.Core.Entities;
 using CineTec.Core.Interfaces;
+using CineTec.Core.QueryFilters;
 using CineTec.Infrastructure.Data;
-using CineTec.Infrastructure.Queries;
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -12,31 +11,34 @@ namespace CineTec.Infrastructure.Repositories
 {
     public class PeliculaRepository : BaseRepository<Pelicula>, IPeliculaRepository
     {
-        private readonly IDapperContext _dapper;
-
-        public PeliculaRepository(CineTecContext context, IDapperContext dapper) : base(context)
+        public PeliculaRepository(CineTecContext cineTecContext)
+            : base(cineTecContext)
         {
-            _dapper = dapper;
         }
 
-        public async Task<IEnumerable<Pelicula>> GetAllActiveMoviesAsync()
+        public async Task<IEnumerable<Pelicula>> GetAllActiveMoviesAsync(PeliculaQueryFilter? filter = null)
         {
-            return await _entities
-                .Where(p => p.Estado == "Activa")
-                .ToListAsync();
-        }
+            var query = _entities.Where(p => p.Estado == "Activa");
 
-        public async Task<IEnumerable<Pelicula>> GetAllPeliculasDapperAsync(int limit = 10)
-        {
-            try
+            if (!string.IsNullOrWhiteSpace(filter?.Titulo))
             {
-                return await _dapper.QueryAsync<Pelicula>(
-                    Primero.peliculasMySql, new { Limit = limit });
+                var titulo = filter.Titulo.Trim();
+                query = query.Where(p => p.Titulo.Contains(titulo));
             }
-            catch (Exception err)
+
+            if (!string.IsNullOrWhiteSpace(filter?.Genero))
             {
-                throw new Exception(err.Message);
+                var genero = filter.Genero.Trim();
+                query = query.Where(p => p.Genero.Contains(genero));
             }
+
+            if (!string.IsNullOrWhiteSpace(filter?.Clasificacion))
+            {
+                var clasificacion = filter.Clasificacion.Trim();
+                query = query.Where(p => p.Clasificacion == clasificacion);
+            }
+
+            return await query.ToListAsync();
         }
     }
 }

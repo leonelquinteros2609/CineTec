@@ -1,15 +1,20 @@
-using System.Collections.Generic;
-using System.Threading.Tasks;
-using Microsoft.AspNetCore.Mvc;
-using CineTec.Api.Response;
+﻿using Microsoft.AspNetCore.Mvc;
+using CineTec.Core.CustomEntities;
 using CineTec.Core.DTOs;
 using CineTec.Core.Interfaces;
 using CineTec.Core.QueryFilters;
+using CineTec.Api.Responses;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace CineTec.Api.Controllers
 {
+    /// <summary>
+    /// Endpoints de consulta de funciones programadas y mapa de butacas (CU-04 y CU-05).
+    /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    [Produces("application/json")]
     public class ShowtimesController : ControllerBase
     {
         private readonly IFuncionService _funcionService;
@@ -19,27 +24,39 @@ namespace CineTec.Api.Controllers
             _funcionService = funcionService;
         }
 
-        // CU-02: Consultar Cartelera y Funciones (RN-04)
+        /// <summary>
+        /// CU-04: Consulta las funciones activas próximas, con filtro opcional por fecha, película o sala.
+        /// </summary>
+        /// <remarks>
+        /// Si no se envía fecha (o el formato no es válido según RN-06), retorna las funciones activas cuya hora de inicio no ha pasado (RN-05).
+        /// Si se envía una fecha válida (ej. 2026-12-02), filtra las funciones que inician ese día.
+        /// </remarks>
+        /// <param name="filter">Filtros de consulta (fecha, peliculaId, salaId).</param>
+        /// <response code="200">Lista de funciones activas coincidentes.</response>
         [HttpGet]
-        public async Task<IActionResult> GetShowtimes([FromQuery] FuncionQueryFilters? filters)
+        [ProducesResponseType(typeof(ApiResponse<IEnumerable<FuncionDto>>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetShowtimes([FromQuery] FuncionQueryFilter filter)
         {
-            var funciones = await _funcionService.GetActiveShowtimesAsync(filters);
+            var funciones = await _funcionService.GetActiveShowtimesAsync(filter);
             return Ok(new ApiResponse<IEnumerable<FuncionDto>>(funciones));
         }
 
-        [HttpGet("{id}")]
-        public async Task<IActionResult> GetShowtimeById(int id)
-        {
-            var funcion = await _funcionService.GetShowtimeByIdAsync(id);
-            return Ok(new ApiResponse<FuncionDto>(funcion));
-        }
-
-        // CU-02: Consultar Mapa de Butacas y Disponibilidad (RN-01, RN-02)
-        [HttpGet("{id}/seats")]
+        /// <summary>
+        /// CU-05: Obtiene el mapa de butacas y disponibilidad de una función activa.
+        /// </summary>
+        /// <remarks>
+        /// Devuelve la distribución por filas y columnas de la sala (RN-08), indicando para cada butaca si se encuentra «libre» u «ocupada».
+        /// </remarks>
+        /// <param name="id">Identificador de la función.</param>
+        /// <response code="200">Mapa completo de butacas de la función.</response>
+        /// <response code="404">La función no existe o no está activa (RN-07).</response>
+        [HttpGet("{id:int}/seats")]
+        [ProducesResponseType(typeof(ApiResponse<MapaButacasDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetSeats(int id)
         {
-            var seatsMap = await _funcionService.GetSeatsMapByShowtimeIdAsync(id);
-            return Ok(new ApiResponse<MapaButacasDto>(seatsMap));
+            var seatsMap = await _funcionService.GetSeatsByShowtimeIdAsync(id);
+            return Ok(new ApiResponse<object>(seatsMap));
         }
     }
 }

@@ -1,19 +1,18 @@
+﻿using System;
 using System.Collections.Generic;
 
-namespace CineTec.Core.Entities
+namespace CineTec.Core.Entities;
+
+public partial class Butaca : BaseEntity
 {
-    public class Butaca : BaseEntity
-    {
-        public int SalaId { get; set; }
 
-        public string Fila { get; set; } = null!;
+    public int SalaId { get; set; }
 
-        public int Columna { get; set; }
+    public string Fila { get; set; } = null!;
 
-        public string Codigo { get; set; } = null!;
+    public int Columna { get; set; }
 
-        public virtual Sala Sala { get; set; } = null!;
+    public string Codigo { get; set; } = null!;
 
-        public virtual ICollection<Entrada> Entradas { get; set; } = new List<Entrada>();
-    }
+    public virtual Sala Sala { get; set; } = null!;
 }
