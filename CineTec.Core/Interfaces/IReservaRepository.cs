@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using CineTec.Core.DTOs;
+﻿using CineTec.Core.DTOs;
 
 namespace CineTec.Core.Interfaces
 {
@@ -13,10 +10,8 @@ namespace CineTec.Core.Interfaces
             int usuarioId,
             CrearReservaDto dto);
 
-        Task<ReservaOperacionDto> CancelAsync(
-            int compraId,
-            int usuarioId);
+        Task<ReservaCancelInfoDto?> GetCancelInfoAsync(int compraId);
+
+        Task MarkAsCancelledAsync(int compraId);
     }
 }
-
-
