@@ -93,7 +93,7 @@ namespace CineTec.Infrastructure.Repositories
                   AND e.butaca_id IN @ButacasIds
                   AND e.estado IN ('Reservada', 'Pagada', 'Usada')
                   AND (
-                      c.estado = 'Pagada'
+                      c.estado IN ('Confirmada', 'Pagada')
                       OR (
                           c.estado = 'Pendiente'
                           AND (
@@ -125,13 +125,13 @@ namespace CineTec.Infrastructure.Repositories
 
             decimal total = funcion.PrecioBase * ids.Length;
 
-            // Crear compra pendiente con expiración de 15 minutos.
+            // Registrar reserva confirmada.
             const string sqlCompra = @"
                 INSERT INTO compras
                     (usuario_id, funcion_id, total, fecha_expiracion, estado)
                 VALUES
                     (@UsuarioId, @FuncionId, @Total,
-                     DATE_ADD(NOW(), INTERVAL 15 MINUTE), 'Pendiente');";
+                     DATE_ADD(NOW(), INTERVAL 15 MINUTE), 'Confirmada');";
 
             await _dapper.ExecuteAsync(sqlCompra, new
             {
@@ -176,57 +176,46 @@ namespace CineTec.Infrastructure.Repositories
                     SalaNombre = funcion.SalaNombre,
                     FechaHoraInicio = funcion.FechaHoraInicio,
                     Total = total,
-                    Estado = "Pendiente",
+                    Estado = "Confirmada",
                     Butacas = butacas.Select(b => b.Codigo).ToList()
                 }
             };
         }
 
-        public async Task<ReservaOperacionDto> CancelAsync(
-            int compraId,
-            int usuarioId)
+        public async Task<ReservaCancelInfoDto?> GetCancelInfoAsync(int compraId)
         {
-            const string sqlCompra = @"
+            const string sql = @"
                 SELECT
-                    id AS CompraId,
-                    usuario_id AS UsuarioId,
-                    estado AS Estado
-                FROM compras
-                WHERE id = @CompraId
+                    c.id AS CompraId,
+                    c.usuario_id AS UsuarioId,
+                    c.estado AS Estado,
+                    COALESCE(
+                        (
+                            SELECT f.fecha_hora_inicio
+                            FROM entradas e
+                            INNER JOIN funciones f ON f.id = e.funcion_id
+                            WHERE e.compra_id = c.id
+                            ORDER BY f.fecha_hora_inicio
+                            LIMIT 1
+                        ),
+                        (
+                            SELECT f2.fecha_hora_inicio
+                            FROM funciones f2
+                            WHERE f2.id = c.funcion_id
+                        )
+                    ) AS FechaHoraInicio,
+                    NOW() AS FechaHoraActual
+                FROM compras c
+                WHERE c.id = @CompraId
                 FOR UPDATE;";
 
-            var compra = await _dapper.QueryFirstOrDefaultAsync<CompraReservaInfo>(
-                sqlCompra,
+            return await _dapper.QueryFirstOrDefaultAsync<ReservaCancelInfoDto>(
+                sql,
                 new { CompraId = compraId });
+        }
 
-            if (compra == null)
-                return Error(404, "La reserva no existe.");
-
-            if (compra.UsuarioId != usuarioId)
-                return Error(403, "No puedes cancelar una reserva ajena.");
-
-            if (compra.Estado != "Pendiente")
-                return Error(400, "La reserva no se encuentra pendiente.");
-
-            const string sqlFecha = @"
-                SELECT f.fecha_hora_inicio
-                FROM entradas e
-                INNER JOIN funciones f ON f.id = e.funcion_id
-                WHERE e.compra_id = @CompraId
-                ORDER BY f.fecha_hora_inicio
-                LIMIT 1
-                FOR UPDATE;";
-
-            var fechaInicio = await _dapper.QueryFirstOrDefaultAsync<DateTime?>(
-                sqlFecha,
-                new { CompraId = compraId });
-
-            if (fechaInicio == null)
-                return Error(404, "La reserva no tiene entradas asociadas.");
-
-            if (fechaInicio.Value <= DateTime.Now)
-                return Error(400, "La función ya comenzó; no se puede cancelar.");
-
+        public async Task MarkAsCancelledAsync(int compraId)
+        {
             await _dapper.ExecuteAsync(
                 "UPDATE compras SET estado = 'Cancelada' WHERE id = @CompraId;",
                 new { CompraId = compraId });
@@ -234,13 +223,6 @@ namespace CineTec.Infrastructure.Repositories
             await _dapper.ExecuteAsync(
                 "UPDATE entradas SET estado = 'Cancelada' WHERE compra_id = @CompraId;",
                 new { CompraId = compraId });
-
-            return new ReservaOperacionDto
-            {
-                Success = true,
-                StatusCode = 204,
-                Message = "Reserva cancelada correctamente."
-            };
         }
 
         private static ReservaOperacionDto Error(

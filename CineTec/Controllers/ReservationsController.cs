@@ -81,23 +81,25 @@ namespace CineTec.Api.Controllers
         }
 
         /// <summary>
-        /// CU-08: Cancela una reserva propia antes del inicio de la función y libera sus butacas.
+        /// CU-08: Cancela una reserva propia confirmada al menos 30 minutos antes de la función y libera sus butacas.
         /// </summary>
         /// <remarks>
-        /// Verifica pertenencia de la reserva al cliente autenticado (RN-11) y que la función aún no haya comenzado (RN-12).
+        /// Verifica pertenencia de la reserva al cliente autenticado (RN-11), que la reserva esté en estado «Confirmada» (sin doble cancelación) y que falten al menos 30 minutos para el inicio de la función (RN-12).
         /// </remarks>
         /// <param name="id">Identificador de la compra/reserva.</param>
         /// <response code="204">Reserva cancelada y butacas liberadas correctamente.</response>
-        /// <response code="400">La función ya comenzó o la reserva no puede cancelarse.</response>
+        /// <response code="400">La función ya comenzó o faltan menos de 30 minutos para su inicio.</response>
         /// <response code="401">No autenticado.</response>
         /// <response code="403">La reserva pertenece a otro cliente (RN-11).</response>
         /// <response code="404">La reserva no existe.</response>
+        /// <response code="409">La reserva ya fue cancelada o no se encuentra en estado «Confirmada».</response>
         [HttpDelete("{id:int}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
         [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> Cancel(int id)
         {
             if (!TryGetUsuarioId(out int usuarioId))

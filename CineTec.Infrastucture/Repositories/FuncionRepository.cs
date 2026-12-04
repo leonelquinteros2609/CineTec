@@ -84,7 +84,7 @@ namespace CineTec.Infrastructure.Repositories
                     INNER JOIN compras c ON c.id = e.compra_id
                     WHERE e.funcion_id = @FuncionId
                       AND e.estado IN ('Reservada', 'Pagada', 'Usada')
-                      AND (c.estado = 'Pagada' OR (c.estado = 'Pendiente' AND (c.fecha_expiracion IS NULL OR c.fecha_expiracion > NOW())));";
+                      AND (c.estado IN ('Confirmada', 'Pagada') OR (c.estado = 'Pendiente' AND (c.fecha_expiracion IS NULL OR c.fecha_expiracion > NOW())));";
 
                 var conn = _context.Database.GetDbConnection();
                 var ocupadas = await conn.QueryAsync<int>(sqlOcupadas, new { FuncionId = id });
